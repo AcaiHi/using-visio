@@ -1,0 +1,25 @@
+# Compiled binaries & release artifacts
+bin/
+dist/
+*.exe
+*.dll
+*.so
+*.dylib
+*.bak
+
+# Python caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Test & coverage outputs
+*.out
+*.test
+coverage.txt
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
