@@ -7,7 +7,19 @@ description: 將 SVG 或既有 Visio 檔（.vsd、.vsdx）的指定前景頁轉�
 
 把 SVG 或既有 Visio 檔的一個前景頁做成無邊界的 Visio 檔：Office 插入後的大小等於圖形本身，雙擊可回 Visio 編輯。
 
-需要 Windows、Visio、Python 3.8 以上和 `comtypes`。`$SKILL` 指本檔所在目錄。
+## 依賴與執行環境（WSL / Windows）
+
+- **依賴**：Windows 宿主、Visio、Python 3.8 以上、`comtypes`（`pip install comtypes`）。
+- **Windows 原生環境（PowerShell / CMD / Git Bash）**：
+  直接使用 `python $SKILL/scripts/...`。在 Git Bash 執行時，指令前加 `PYTHONIOENCODING=utf-8`，中文輸出才不會變亂碼。
+- **WSL (Linux) 環境**：
+  因為需要 Windows 的 COM 自動化接口來操作 Visio，**必須使用 Windows 宿主的 Python（`python.exe`）執行腳本**：
+  ```bash
+  # 在 WSL 中使用 Windows Python 執行腳本：
+  python.exe "$SKILL/scripts/svg_to_vsd.py" 流程.svg
+  # 若路徑在 /mnt/c/...，建議在 Windows 可存取的目錄執行
+  ```
+  `$SKILL` 指本檔所在目錄。
 
 ## 工作流程
 
