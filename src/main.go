@@ -21,6 +21,12 @@ import (
 // version is injected at build time via -ldflags "-X main.version=vX.Y.Z".
 var version = "dev"
 
+// Overridable seams for deterministic offline CLI unit testing.
+var (
+	convertFn = visio.Convert
+	inspectFn = visio.Inspect
+)
+
 func main() {
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
 }
@@ -255,7 +261,7 @@ func runConvert(args []string, stdout, stderr io.Writer) int {
 		opts.OutputPath = fs.Arg(1)
 	}
 
-	res, err := visio.Convert(opts)
+	res, err := convertFn(opts)
 	if err != nil {
 		if errors.Is(err, visio.ErrUnsupportedPlatform) {
 			fmt.Fprintln(stderr, err.Error())
@@ -296,7 +302,7 @@ func runInfo(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 
-	info, err := visio.Inspect(fs.Arg(0), *showAll)
+	info, err := inspectFn(fs.Arg(0), *showAll)
 	if err != nil {
 		fmt.Fprintf(stderr, "info failed: %v\n", err)
 		return 1

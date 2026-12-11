@@ -230,11 +230,17 @@ def from_vsd(vis, src: Path, page: int):
         if not 1 <= page <= len(fg):
             raise ValueError(f"沒有第 {page} 頁；前景頁共 {len(fg)} 頁")
         keep = fg[page - 1]
-        keep.BackPage = ""                                       # 背景頁的圖形會撐大插入範圍
-        for i in range(doc.Pages.Count, 0, -1):
-            p = doc.Pages.Item(i)
-            if p.Name != keep.Name:
-                p.Delete(0)
+        # 先解除所有頁面的背景頁參照，並先刪其他前景頁再刪背景頁，避免 Visio 拒絕刪除仍被參照的背景頁
+        for p in list(doc.Pages):
+            try:
+                p.BackPage = ""
+            except Exception:
+                pass
+        to_delete = [p for p in list(doc.Pages) if p.Name != keep.Name and not p.Background] + [
+            p for p in list(doc.Pages) if p.Name != keep.Name and p.Background
+        ]
+        for p in to_delete:
+            p.Delete(0)
         return doc, keep
     except Exception:
         try:
