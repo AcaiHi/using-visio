@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="716" height="716" viewBox="0 0 716 716">
+<rect x="0" y="0" width="716" height="716" fill="#FFFFFF"/>
+<title>using-visio 無邊界 Visio 轉換工作流程</title>
+
+<!-- Phase swimband fills -->
+<rect x="4" y="4" width="708" height="269" fill="#F8FAFC"/>
+<rect x="4" y="275" width="708" height="216" fill="#F0FDFA"/>
+<rect x="4" y="493" width="708" height="186" fill="#F8FAFC"/>
+<!-- Phase left accent bars -->
+<rect x="4" y="4" width="4" height="269" fill="#475569"/>
+<rect x="4" y="275" width="4" height="216" fill="#0D9488"/>
+<rect x="4" y="493" width="4" height="186" fill="#1E293B"/>
+<!-- Phase dividers -->
+<g stroke="#E2E8F0" stroke-width="1">
+<line x1="4" y1="274" x2="712" y2="274"/>
+<line x1="4" y1="492" x2="712" y2="492"/>
+<line x1="4" y1="680" x2="712" y2="680"/>
+</g>
+
+<!-- Control flow edges -->
+<path d="M406 36 V48" stroke="#334155" stroke-width="1.2" fill="none"/>
+<path d="M392 132 H284 Q276 132 276 140 V166" stroke="#334155" stroke-width="1.2" fill="none"/>
+<path d="M276 220 V238 Q276 246 284 246 H389" stroke="#334155" stroke-width="1.2" fill="none"/>
+<path d="M420 132 H528 Q536 132 536 140 V166" stroke="#334155" stroke-width="1.2" fill="none"/>
+<path d="M536 220 V238 Q536 246 528 246 H423" stroke="#334155" stroke-width="1.2" fill="none"/>
+<path d="M406 102 V114" stroke="#334155" stroke-width="1.2" fill="none"/>
+<path d="M406 255 V287" stroke="#334155" stroke-width="1.2" fill="none"/>
+<path d="M406 341 V353" stroke="#334155" stroke-width="1.2" fill="none"/>
+<path d="M406 407 V419" stroke="#334155" stroke-width="1.2" fill="none"/>
+<path d="M406 473 V505" stroke="#334155" stroke-width="1.2" fill="none"/>
+<path d="M406 559 V571" stroke="#334155" stroke-width="1.2" fill="none"/>
+<path d="M406 625 V637" stroke="#334155" stroke-width="1.2" fill="none"/>
+<polygon points="406,54 402.5,47 409.5,47" fill="#334155"/>
+<polygon points="276,172 272.5,165 279.5,165" fill="#334155"/>
+<polygon points="395,246 388,242.5 388,249.5" fill="#334155"/>
+<polygon points="536,172 532.5,165 539.5,165" fill="#334155"/>
+<polygon points="417,246 424,242.5 424,249.5" fill="#334155"/>
+<polygon points="406,120 402.5,113 409.5,113" fill="#334155"/>
+<polygon points="406,293 402.5,286 409.5,286" fill="#334155"/>
+<polygon points="406,359 402.5,352 409.5,352" fill="#334155"/>
+<polygon points="406,425 402.5,418 409.5,418" fill="#334155"/>
+<polygon points="406,511 402.5,504 409.5,504" fill="#334155"/>
+<polygon points="406,577 402.5,570 409.5,570" fill="#334155"/>
+<polygon points="406,643 402.5,636 409.5,636" fill="#334155"/>
+
+<!-- UML nodes -->
+<circle cx="406" cy="29" r="7" fill="#0F172A"/>
+<rect x="291" y="54" width="230" height="48" rx="7" fill="#FFFFFF" stroke="#475569" stroke-width="1.4"/>
+<rect x="161" y="172" width="230" height="48" rx="7" fill="#FFFFFF" stroke="#0D9488" stroke-width="1.4"/>
+<rect x="421" y="172" width="230" height="48" rx="7" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.4"/>
+<polygon points="406,120 420,132 406,144 392,132" fill="#FFFFFF" stroke="#475569" stroke-width="1.4"/>
+<rect x="291" y="293" width="230" height="48" rx="7" fill="#FFFFFF" stroke="#0D9488" stroke-width="1.4"/>
+<rect x="291" y="359" width="230" height="48" rx="7" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.4"/>
+<rect x="291" y="425" width="230" height="48" rx="7" fill="#FFFFFF" stroke="#0D9488" stroke-width="1.4"/>
+<rect x="291" y="511" width="230" height="48" rx="7" fill="#FFFFFF" stroke="#475569" stroke-width="1.4"/>
+<rect x="291" y="577" width="230" height="48" rx="7" fill="#FFFFFF" stroke="#D97706" stroke-width="1.4"/>
+<circle cx="406" cy="652" r="9" fill="#FFFFFF" stroke="#0F172A" stroke-width="1.4"/>
+<circle cx="406" cy="652" r="5" fill="#0F172A"/>
+
+<!-- Merge nodes -->
+<polygon points="406,237 417,246 406,255 395,246" fill="#FFFFFF" stroke="#475569" stroke-width="1.4"/>
+
+<!-- Step labels -->
+<text x="406" y="74" text-anchor="middle" font-family="'Microsoft JhengHei', 'Noto Sans TC', 'Segoe UI', sans-serif" font-size="11" font-weight="bold" fill="#0F172A">執行環境與印表機風險預檢</text>
+<text x="406" y="90" text-anchor="middle" font-family="'Microsoft JhengHei', 'Noto Sans TC', 'Segoe UI', sans-serif" font-size="9" fill="#64748B">Win32 登錄檔、WSD 印表機與桌面檢查</text>
+<text x="276" y="192" text-anchor="middle" font-family="'Microsoft JhengHei', 'Noto Sans TC', 'Segoe UI', sans-serif" font-size="11" font-weight="bold" fill="#0F172A">執行純 Go visioSafeSVG 淨化</text>
+<text x="276" y="208" text-anchor="middle" font-family="'Microsoft JhengHei', 'Noto Sans TC', 'Segoe UI', sans-serif" font-size="9" fill="#64748B">改寫 auto-start-reverse 與百分比寬高</text>
+<text x="536" y="192" text-anchor="middle" font-family="'Microsoft JhengHei', 'Noto Sans TC', 'Segoe UI', sans-serif" font-size="11" font-weight="bold" fill="#0F172A">篩選目標前景頁並解綁背景頁</text>
+<text x="536" y="208" text-anchor="middle" font-family="'Microsoft JhengHei', 'Noto Sans TC', 'Segoe UI', sans-serif" font-size="9" fill="#64748B">按前景頁序號篩選、兩階段刪除多餘頁</text>
+<text x="406" y="313" text-anchor="middle" font-family="'Microsoft JhengHei', 'Noto Sans TC', 'Segoe UI', sans-serif" font-size="11" font-weight="bold" fill="#0F172A">啟動無頭 Visio 並記錄基準 PID</text>
+<text x="406" y="329" text-anchor="middle" font-family="'Microsoft JhengHei', 'Noto Sans TC', 'Segoe UI', sans-serif" font-size="9" fill="#64748B">go-ole STA 鎖定執行緒、AlertResponse = 7</text>
+<text x="406" y="379" text-anchor="middle" font-family="'Microsoft JhengHei', 'Noto Sans TC', 'Segoe UI', sans-serif" font-size="11" font-weight="bold" fill="#0F172A">調整純文字框寬度並歸零頁邊</text>
+<text x="406" y="395" text-anchor="middle" font-family="'Microsoft JhengHei', 'Noto Sans TC', 'Segoe UI', sans-serif" font-size="9" fill="#64748B">唯一 User 列測字寬 × 1.03 與頁面緊縮</text>
+<text x="406" y="445" text-anchor="middle" font-family="'Microsoft JhengHei', 'Noto Sans TC', 'Segoe UI', sans-serif" font-size="11" font-weight="bold" fill="#0F172A">儲存無邊界 VSD 並差分清理進程</text>
+<text x="406" y="461" text-anchor="middle" font-family="'Microsoft JhengHei', 'Noto Sans TC', 'Segoe UI', sans-serif" font-size="9" fill="#64748B">輸出 OLE 複合檔、僅收尾新開殘留 PID</text>
+<text x="406" y="531" text-anchor="middle" font-family="'Microsoft JhengHei', 'Noto Sans TC', 'Segoe UI', sans-serif" font-size="11" font-weight="bold" fill="#0F172A">執行唯讀檢查核對頁面與文字</text>
+<text x="406" y="547" text-anchor="middle" font-family="'Microsoft JhengHei', 'Noto Sans TC', 'Segoe UI', sans-serif" font-size="9" fill="#64748B">visio-cli info --all 確認單頁且無背景頁</text>
+<text x="406" y="597" text-anchor="middle" font-family="'Microsoft JhengHei', 'Noto Sans TC', 'Segoe UI', sans-serif" font-size="11" font-weight="bold" fill="#0F172A">輸出無邊界檔案並嵌入 Office</text>
+<text x="406" y="613" text-anchor="middle" font-family="'Microsoft JhengHei', 'Noto Sans TC', 'Segoe UI', sans-serif" font-size="9" fill="#64748B">插入物件由檔案建立，雙擊回 Visio 編輯</text>
+
+<!-- Guard and branch labels -->
+<text x="406" y="156" text-anchor="middle" font-family="'Microsoft JhengHei', 'Noto Sans TC', 'Segoe UI', sans-serif" font-size="10" fill="#0F172A">來源檔案屬於哪種格式？</text>
+<text x="334" y="126" text-anchor="middle" font-family="'Microsoft JhengHei', 'Noto Sans TC', 'Segoe UI', sans-serif" font-size="9.5" fill="#0F172A">[.svg 向量檔]</text>
+<text x="478" y="126" text-anchor="middle" font-family="'Microsoft JhengHei', 'Noto Sans TC', 'Segoe UI', sans-serif" font-size="9.5" fill="#0F172A">[.vsd / .vsdx]</text>
+
+<!-- Phase headers -->
+<text x="20" y="26" font-family="'Microsoft JhengHei', 'Noto Sans TC', 'Segoe UI', sans-serif" font-size="12" font-weight="bold" fill="#475569">階段一：環境預檢與輸入前處理</text>
+<text x="20" y="41" font-family="'Microsoft JhengHei', 'Noto Sans TC', 'Segoe UI', sans-serif" font-size="10" fill="#64748B">預先排查印表機與桌面風險，並按格式分流處理來源檔</text>
+<text x="20" y="297" font-family="'Microsoft JhengHei', 'Noto Sans TC', 'Segoe UI', sans-serif" font-size="12" font-weight="bold" fill="#0D9488">階段二：原生 Go COM 無邊界轉換</text>
+<text x="20" y="312" font-family="'Microsoft JhengHei', 'Noto Sans TC', 'Segoe UI', sans-serif" font-size="10" fill="#64748B">單一執行檔直連 Visio.InvisibleApp，零 Python 依賴</text>
+<text x="20" y="515" font-family="'Microsoft JhengHei', 'Noto Sans TC', 'Segoe UI', sans-serif" font-size="12" font-weight="bold" fill="#1E293B">階段三：唯讀驗證與 Office 交付</text>
+<text x="20" y="530" font-family="'Microsoft JhengHei', 'Noto Sans TC', 'Segoe UI', sans-serif" font-size="10" fill="#64748B">確認單前景頁與文字無漏後，交由 Office 原生嵌入</text>
+
+<!-- Callout notes -->
+<path d="M529 449 Q555 431 581 443" stroke="#0D9488" stroke-width="1" fill="none"/>
+<circle cx="529" cy="449" r="3.2" fill="#0D9488"/>
+<text x="587" y="446" font-family="'Microsoft JhengHei', 'Noto Sans TC', 'Segoe UI', sans-serif" font-size="9.5" fill="#334155">2.85 MB 單一執行檔</text>
+<text x="587" y="459" font-family="'Microsoft JhengHei', 'Noto Sans TC', 'Segoe UI', sans-serif" font-size="9.5" fill="#334155">106.7 MB/s SVG 淨化</text>
+
+<!-- Legend -->
+<circle cx="228.18" cy="699" r="5" fill="#0F172A"/>
+<circle cx="245.18" cy="699" r="6.5" fill="#FFFFFF" stroke="#0F172A" stroke-width="1.2"/>
+<circle cx="245.18" cy="699" r="3.5" fill="#0F172A"/>
+<text x="259.18" y="702.5" font-family="'Microsoft JhengHei', 'Noto Sans TC', 'Segoe UI', sans-serif" font-size="9.5" fill="#334155">初始／終止</text>
+<rect x="329.05" y="692" width="24" height="14" rx="4" fill="#FFFFFF" stroke="#334155" stroke-width="1.4"/>
+<text x="359.05" y="702.5" font-family="'Microsoft JhengHei', 'Noto Sans TC', 'Segoe UI', sans-serif" font-size="9.5" fill="#334155">活動節點</text>
+<polygon points="427.95,692 436.95,699 427.95,706 418.95,699" fill="#FFFFFF" stroke="#334155" stroke-width="1.4"/>
+<text x="442.95" y="702.5" font-family="'Microsoft JhengHei', 'Noto Sans TC', 'Segoe UI', sans-serif" font-size="9.5" fill="#334155">決策／匯合</text>
+</svg>

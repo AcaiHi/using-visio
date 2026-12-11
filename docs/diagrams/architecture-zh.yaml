@@ -1,0 +1,77 @@
+title: using-visio 無邊界 Visio 轉換工作流程
+theme: clean
+lang: zh
+legend: true
+phases:
+  - id: phase_preflight
+    title: 階段一：環境預檢與輸入前處理
+    subtitle: 預先排查印表機與桌面風險，並按格式分流處理來源檔
+    color: slate
+    nodes:
+      - type: start
+        id: start
+      - type: step
+        id: run_doctor
+        label: 執行環境與印表機風險預檢
+        sub: Win32 登錄檔、WSD 印表機與桌面檢查
+        color: slate
+      - type: choice
+        id: route_input
+        label: 來源檔案屬於哪種格式？
+        merge: true
+        branches:
+          - guard: "[.svg 向量檔]"
+            nodes:
+              - type: step
+                id: sanitize_svg
+                label: 執行純 Go visioSafeSVG 淨化
+                sub: 改寫 auto-start-reverse 與百分比寬高
+                color: teal
+          - guard: "[.vsd / .vsdx]"
+            nodes:
+              - type: step
+                id: plan_pages
+                label: 篩選目標前景頁並解綁背景頁
+                sub: 按前景頁序號篩選、兩階段刪除多餘頁
+                color: blue
+
+  - id: phase_com
+    title: 階段二：原生 Go COM 無邊界轉換
+    subtitle: 單一執行檔直連 Visio.InvisibleApp，零 Python 依賴
+    color: teal
+    nodes:
+      - type: step
+        id: launch_com
+        label: 啟動無頭 Visio 並記錄基準 PID
+        sub: go-ole STA 鎖定執行緒、AlertResponse = 7
+        color: teal
+      - type: step
+        id: fit_and_resize
+        label: 調整純文字框寬度並歸零頁邊
+        sub: 唯一 User 列測字寬 × 1.03 與頁面緊縮
+        color: blue
+      - type: step
+        id: save_and_clean
+        label: 儲存無邊界 VSD 並差分清理進程
+        sub: 輸出 OLE 複合檔、僅收尾新開殘留 PID
+        note:
+          side: right
+          text: "2.85 MB 單一執行檔\n106.7 MB/s SVG 淨化"
+
+  - id: phase_verify
+    title: 階段三：唯讀驗證與 Office 交付
+    subtitle: 確認單前景頁與文字無漏後，交由 Office 原生嵌入
+    color: charcoal
+    nodes:
+      - type: step
+        id: inspect_output
+        label: 執行唯讀檢查核對頁面與文字
+        sub: visio-cli info --all 確認單頁且無背景頁
+        color: slate
+      - type: step
+        id: deliver_office
+        label: 輸出無邊界檔案並嵌入 Office
+        sub: 插入物件由檔案建立，雙擊回 Visio 編輯
+        color: amber
+      - type: end
+        id: end

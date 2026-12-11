@@ -1,80 +1,88 @@
 ---
 name: using-visio
-description: 將 SVG 或既有 Visio 檔（.vsd、.vsdx）的指定前景頁轉成無邊界的 Visio 檔，預設輸出 .vsd，讓 Office 以「插入 → 物件 → 由檔案建立」嵌入時大小剛好等於圖形（等同在 Visio 全選複製貼上），雙擊可回 Visio 編輯；附環境檢查與唯讀查看。當使用者說「svg 轉 vsd」「做成無邊界 vsd」「vsd 插入 Office 有白邊」「要能用 Visio 改的圖」「檢查 Visio 環境」「這個 vsd 裡有什麼」，或提供 .svg、.vsd、.vsdx 並要轉成或查看 Visio 檔時使用。只負責產生與驗證 Visio 檔，不負責放進文件的哪個位置。
+description: >-
+  透過內建單一 Go 執行檔 visio-cli，將 SVG 或既有 Visio 檔（.vsd、.vsdx）的指定前景頁轉成無邊界 Visio 檔（預設 .vsd），
+  自動先以純 Go visioSafeSVG 改寫 auto-start-reverse 箭頭與百分比寬高，讓 Office 以「插入 → 物件 → 由檔案建立」嵌入時大小剛好等於圖形，
+  雙擊可回 Visio 編輯；另提供跨平台離線 SVG 淨化（sanitize-svg）、Win32 環境與離線印表機檢查（doctor）與唯讀檢視（info）。
+  當使用者說「svg 轉 vsd」「做成無邊界 vsd」「vsd 插入 Office 有白邊」「要能用 Visio 改的圖」「檢查 Visio 環境」「這個 vsd 裡有什麼」「清理 SVG 給 Visio 匯入」，
+  或提供 .svg、.vsd、.vsdx 並要轉成或查看 Visio 檔時使用。
+  邊界：只負責產生、淨化與驗證 Visio 檔，不負責放進 Office 文件的哪個位置；從頭繪製 UML 活動圖或流程圖請用 drawing-activity-flows；產生可編輯數學公式請用 using-mathtype。
 ---
 
-# 無邊界 Visio 檔
+# 無邊界 Visio 檔（`visio-cli`）
 
-把 SVG 或既有 Visio 檔的一個前景頁做成無邊界的 Visio 檔：Office 插入後的大小等於圖形本身，雙擊可回 Visio 編輯。
+把 SVG 或既有 Visio 檔的指定前景頁做成無邊界 Visio 檔：Office 嵌入後的大小剛好等於圖形本身，雙擊可回 Visio 編輯。原生 Go 單一執行檔 `visio-cli` 在 Windows 直連 `Visio.InvisibleApp`（免安裝 Python 與 `comtypes`），並在 Linux / macOS / Windows 皆可離線執行 `sanitize-svg`。
 
-## 依賴與執行環境（WSL / Windows）
+## 執行檔位置（勿用相對路徑 `bin/visio-cli.exe`）
 
-- **依賴**：Windows 宿主、Visio、Python 3.8 以上、`comtypes`（`pip install comtypes`）。
-- **Windows 原生環境（PowerShell / CMD / Git Bash）**：
-  直接使用 `python $SKILL/scripts/...`。在 Git Bash 執行時，指令前加 `PYTHONIOENCODING=utf-8`，中文輸出才不會變亂碼。
-- **WSL (Linux) 環境**：
-  因為需要 Windows 的 COM 自動化接口來操作 Visio，**必須使用 Windows 宿主的 Python（`python.exe`）執行腳本**：
-  ```bash
-  # 在 WSL 中使用 Windows Python 執行腳本：
-  python.exe "$SKILL/scripts/svg_to_vsd.py" 流程.svg
-  # 若路徑在 /mnt/c/...，建議在 Windows 可存取的目錄執行
-  ```
-  `$SKILL` 指本檔所在目錄。
+代理人的工作目錄通常位於專案根目錄而非本技能目錄，請一律使用完整路徑呼叫：
+
+- **PowerShell (Windows)**：
+  `$EXE = "$HOME\.agents-hub\skills\using-visio\bin\visio-cli.exe"`
+  （若未安裝 `.agents-hub`，改用 `"$HOME\.claude\skills\using-visio\bin\visio-cli.exe"`）
+- **WSL / Bash（呼叫 Windows Visio COM 時用 `.exe`，離線 `sanitize-svg` 可用原生二進位檔）**：
+  `EXE="$HOME/.claude/skills/using-visio/bin/visio-cli"`（Windows COM 需呼叫 Windows 宿主 `visio-cli.exe`）
+
+若本機尚無編譯檔，於本技能 `src/` 目錄執行：
+`go build -ldflags "-s -w" -o ../bin/visio-cli.exe .`（macOS / Linux 省略 `.exe`）。
+
+## 依賴說明
+
+- **`convert` / `info` / `doctor`（COM 檢查）**：Windows 10/11 與 Microsoft Visio 桌面版（已註冊 `Visio.InvisibleApp`），**無須 Python 或 `comtypes`**。
+- **`sanitize-svg`（離線 SVG 淨化）**：100% 純 Go，Linux / macOS / Windows 皆可零依賴執行。
+- **舊版 Python 腳本（`scripts/`）**：仍保留作為備援參考，日常作業一律優先使用 `visio-cli`。
 
 ## 工作流程
 
 複製此清單並逐項完成：
 
 ```text
-- [ ] 1. 檢查環境（第一次使用或出錯時）
-- [ ] 2. 轉換成無邊界 vsd
-- [ ] 3. 驗證輸出，不通過就修正後重跑第 2 步
-- [ ] 4. 交付路徑與插入方式
+- [ ] 1. 執行環境與印表機風險預檢（第一次使用或出錯時）
+- [ ] 2. 轉換成無邊界 .vsd（或跨平台先跑 sanitize-svg）
+- [ ] 3. 以 info --all 唯讀驗證輸出，不通過就修正後重跑第 2 步
+- [ ] 4. 交付檔案路徑與 Office 插入方式
 ```
 
-1. **檢查環境**：每個工作階段第一次使用，或腳本出錯時執行 `python $SKILL/scripts/check_env.py`。結束碼不是 0 時，先補齊標為「缺少」的項目。
+1. **檢查環境**：每個工作階段第一次使用，或轉換異常時執行 `& $EXE doctor`（不啟動 Visio 的快檢加 `--quick`）。
+   - 若結束碼非 0，先補齊標為 `[MISS]` 的必要項目。
+   - 若 `[WARN]` 指出預設印表機為離線或網路連接埠（如 `WSD-*`、`IP_*`、UNC 路徑），提醒使用者先切換預設印表機為「Microsoft Print to PDF」再轉檔，避免 Visio 閃退或卡死。
+   - 若 `[WARN]` 指出目前處於非互動桌面（如隔離桌面 / Session 0）且 COM 啟動失敗，請於使用者互動式桌面終端執行。
 2. **轉換**：
-   - SVG：`python $SKILL/scripts/svg_to_vsd.py 流程.svg`，輸出 `流程.vsd`。
-   - 既有 Visio 檔：先執行 `vsd_info.py 架構.vsdx --all`，看要哪一頁、它套用了哪個背景頁。再執行 `python $SKILL/scripts/svg_to_vsd.py 架構.vsdx --page 2`，輸出 `架構-tight.vsd`。`-tight` 就是無邊界版本，加上它是為了不和原檔同名。`--page` 只算前景頁，背景頁不計，例如 `--page 2` 是第二個前景頁。
-3. **驗證**：`python $SKILL/scripts/vsd_info.py <輸出檔> --all`，確認：
-   - 只有一頁，顯示「套用背景頁=無」。
-   - 文字都在。SVG 輸入就和原檔的 `<text>` 比對；Visio 輸入就和第 2 步列出的來源頁圖形清單比對。
+   - **SVG 來源**：`& $EXE convert flow.svg`（預設輸出 `flow.vsd`）。內建純 Go `visioSafeSVG` 會自動於暫存複本改寫 `orient="auto-start-reverse"` 與百分比 `width`/`height`（不更動原檔），並於偵測到 `<foreignObject>` 時發出警告。
+   - **既有 Visio 檔**：先跑 `& $EXE info arch.vsdx --all` 確認頁名、前景頁順序與是否套用背景頁，再執行 `& $EXE convert arch.vsdx --page 2`（省略輸出路徑時預設產出 `arch-tight.vsd`）。`--page` **只計算前景頁**，背景頁不計。
+   - **僅離線淨化 SVG（CI / WSL / Linux / macOS）**：`& $EXE sanitize-svg input.svg -o safe.svg` 或 `& $EXE sanitize-svg input.svg --check`（需改寫時回傳結束碼 3）。
+3. **驗證**：執行 `& $EXE info <輸出檔> --all`，逐項確認：
+   - 只剩 **1 個前景頁**，且顯示 `back_page=none`（沒有任何殘留背景頁）。
+   - 文字都在：SVG 來源與原檔 `<text>` 比對；Visio 來源與第 2 步列出的來源頁圖形清單比對。
    - 有缺漏時，修正來源後重跑第 2 步，**通過才交付**。
-   - `vsd_info.py` 看不出折行和外觀。這兩項沒在 Visio 或 Office 裡看過，就告訴使用者還沒確認。
-4. **交付**：給使用者輸出檔的路徑，告知在 Office 選「插入 → 物件 → 由檔案建立」選這個檔案；插入後雙擊就能用 Visio 編輯。另外視情況提醒：
-   - 來源頁有套用背景頁時，背景頁的內容沒有帶過來。
-   - 輸入是 .vsdx、輸出是 .vsd 時，格式已經變了。
+   - `info` 無法呈現實際視覺折行與排版外觀；若未在 Visio 或 Office 實際目視確認，務必如實告知使用者。
+4. **交付**：提供輸出檔路徑，告知在 Office 選「插入 → 物件 → 由檔案建立」選取該檔，嵌入後雙擊即可回 Visio 編輯。並視情況補充：
+   - 來源頁原本套用的背景頁內容已刻意排除，不會出現在輸出中。
+   - 來源為 `.vsdx`、輸出為 `.vsd` 時，檔案格式已轉為 Office 相容性最高的 OLE `.vsd`（`Visio.Drawing.11`）。
 
-## 腳本
+## 命令速查
 
-直接執行，不用讀。輸入檔都不會被修改。
+旗標可放在檔案路徑之前或之後，所有子命令皆支援 `--json`：
 
 ```text
-python $SKILL/scripts/check_env.py [--quick]
-python $SKILL/scripts/svg_to_vsd.py <輸入.svg|.vsd|.vsdx> [輸出.vsd|.vsdx] [--page 1] [--group]
-python $SKILL/scripts/vsd_info.py <檔案.vsd|.vsdx> [--all]
+visio-cli doctor [--quick] [--json]            # 別名：check-env
+visio-cli sanitize-svg <in.svg> [-o <out.svg>] [--in-place] [--check] [--json]
+visio-cli convert <in.svg|.vsd|.vsdx> [out.vsd|.vsdx] [--page 1] [--group] [--keep-raw-svg] [--json]
+visio-cli info <file.vsd|.vsdx> [--all] [--json]
+visio-cli --version
 ```
 
-- `check_env.py`：檢查 Python、comtypes、Visio 是否註冊並能啟動；Office 應用程式列為選用。`--quick` 只查登錄檔，不啟動 Visio。
-- `svg_to_vsd.py`：輸出副檔名決定格式，預設 `.vsd`，只有使用者要 `.vsdx` 時才指定。`--group` 保留 SVG 匯入後的整個群組（預設拆開一層，圖形可單獨移動）。
-- `vsd_info.py`：列出每頁的名稱，是前景頁還是背景頁，前景頁套用的背景頁，以及大小（吋）、圖層、圖形數；另列頂層圖形的名稱和文字摘要。不列群組內的圖形；文字摘要最多 30 字，換行和 Visio 的軟換行都會顯示成空格。
+- `--group`：SVG 來源保留匯入後的頂層群組（預設拆開一層，方便在 Visio 單獨移動圖形）。
+- `--keep-raw-svg`：跳過 `visioSafeSVG` 預處理（僅用於除錯或 A/B 對照）。
+- `info` 預設每頁列出前 12 個頂層圖形，加 `--all` 列出全部；不展開群組內子圖形；文字摘要以 Unicode 字元截斷至 30 字，換行與 Visio 軟換行（`U+2028`）轉為空格。
 
-## 無邊界的處理
+## 無邊界處理四原則
 
-Office 插入 Visio 檔時，範圍比全選貼上大，原因有三個。`svg_to_vsd.py` 都已處理；遇到結果不符或要修改腳本時，用來判斷問題出在哪：
+1. **SVG 相容預處理**：自動將 `<marker orient="auto-start-reverse">` 拆為 `orient="auto"` + 旋轉 180 度的 `<id>__rev`（供 `marker-start` 使用），並將百分比根節點 `width`/`height` 換為 `viewBox` 的 `px` 尺寸，避免 Visio Import 直接取消或頁面膨脹成數十吋。
+2. **只留目標前景頁**：依前景頁序號定位目標頁，先解除全檔所有頁面的 `BackPage` 參照，再「先刪其餘前景頁、後刪背景頁」，避免 Visio 因殘餘參照拒絕刪除背景頁。
+3. **文字框緊縮與防折行**：無框線、無填色、未旋轉的純文字圖形，以唯一名稱暫時 User 列計算 `TEXTWIDTH(TheText) * 1.03` 並維持左／中／右對齊位置；既有 Visio 檔中字寬大於文字框的段落視為刻意折行，保留不動。
+4. **零頁邊與收尾防護**：四邊 `Page*Margin` 設為 `0 in` 後呼叫 `ResizeToFitContents()`；結束時設定 `doc.Saved = true` 並透過 Win32 Toolhelp32 PID 差分僅清理本次執行新啟動且殘留的 `VISIO.EXE`。
 
-1. **顯示錯頁**：插入顯示的是存檔時正在看的那一頁，不一定是第 1 頁。→ 只保留指定的前景頁。
-2. **背景頁撐大範圍**：背景頁的圖形會算進插入範圍，貼上則不會。→ 解除背景頁並刪除。**背景頁上的內容不會出現在輸出裡**；需要的話，先在來源檔移到前景頁。
-3. **文字框比字寬**：範圍算的是文字框，不是看得到的字。→ 無框線、無填色、未旋轉的純文字圖形，寬度設成字寬 × 1.03，並保留左、中、右對齊位置。輸入是既有 Visio 檔時，字寬超過文字框的段落視為刻意折行，不調整。
+## 維護參考
 
-另外把頁面邊界設為 0，並把頁面縮到剛好包住圖形，在 Visio 裡打開也沒有多餘空白。
-
-## SVG 匯入
-
-- `<text>` 匯入後仍是 Visio 文字，可以直接改字；字型會保留。已經轉成路徑的字不能改。
-- 匯入時文字框剛好等於字寬，會折行。腳本把 SVG 的每個純文字圖形都調整到字寬 × 1.03。
-- 多行 `<tspan>`、漸層、遮罩還沒測過；遇到時在 Visio 打開輸出檔看一次。
-
-## 維護
-
-修改腳本或自己寫 Visio COM 程式時，才讀 [reference/com-notes.md](reference/com-notes.md)。
+修改 Go COM 實作或深入排查 Visio Automation 行為時，參閱 [reference/com-notes.md](reference/com-notes.md)。
