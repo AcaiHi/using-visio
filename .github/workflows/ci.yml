@@ -7,8 +7,56 @@ on:
     branches: [main]
 
 jobs:
+  go-test:
+    name: Go Vet & Test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+          cache-dependency-path: src/go.mod
+
+      - name: Vet
+        working-directory: src
+        run: go vet ./...
+
+      - name: Test (race detector)
+        working-directory: src
+        run: go test -race -count=1 -v ./...
+
+  cross-build:
+    name: Cross-Compile Verification (4 platforms)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+          cache-dependency-path: src/go.mod
+
+      - name: Build for Linux, macOS, and Windows
+        working-directory: src
+        run: |
+          mkdir -p ../dist
+          GOOS=linux   GOARCH=amd64 go build -ldflags "-s -w -X main.version=ci" -o ../dist/visio-cli-linux-amd64 .
+          GOOS=darwin  GOARCH=arm64 go build -ldflags "-s -w -X main.version=ci" -o ../dist/visio-cli-darwin-arm64 .
+          GOOS=darwin  GOARCH=amd64 go build -ldflags "-s -w -X main.version=ci" -o ../dist/visio-cli-darwin-amd64 .
+          GOOS=windows GOARCH=amd64 go build -ldflags "-s -w -X main.version=ci" -o ../dist/visio-cli-windows-amd64.exe .
+          ls -lh ../dist
+
   python-check:
-    name: Python Scripts Check (${{ matrix.os }})
+    name: Legacy Python Scripts Check (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -26,9 +74,5 @@ jobs:
       - name: Compile Python scripts
         run: python -m py_compile scripts/check_env.py scripts/svg_to_vsd.py scripts/vsd_info.py
 
-      - name: Run Python unit tests (if present)
-        run: |
-          if [ -d "tests" ]; then
-            python -m unittest discover -s tests -v
-          fi
-        shell: bash
+      - name: Run Python unit tests
+        run: python -m unittest discover -s tests -v
