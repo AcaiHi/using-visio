@@ -24,7 +24,6 @@ const (
 	visOpenCopy    = 1
 	visOpenRO      = 2
 	visSectionUser = 242
-	textSlack      = 1.03
 )
 
 var pageMargins = []string{
@@ -419,48 +418,52 @@ func openFromVSD(vis *ole.IDispatch, vsdPath string, targetPage int) (*ole.IDisp
 	pages := pagesV.ToIDispatch()
 	total := int(mustIntProp(pages, "Count"))
 
-	var fgNames []string
+	var summaries []PageSummary
 	for i := 1; i <= total; i++ {
 		pV, err := oleutil.GetProperty(pages, "Item", i)
 		if err != nil {
 			continue
 		}
 		p := pV.ToIDispatch()
-		if !mustBoolProp(p, "Background") {
-			fgNames = append(fgNames, mustStringProp(p, "Name"))
-		}
+		summaries = append(summaries, PageSummary{
+			Name:       mustStringProp(p, "Name"),
+			Background: mustBoolProp(p, "Background"),
+		})
 		pV.Clear()
 	}
 
-	if targetPage < 1 || targetPage > len(fgNames) {
+	keepName, err := SelectForegroundPage(summaries, targetPage)
+	if err != nil {
 		closeDocQuietly(doc)
-		return nil, nil, fmt.Errorf("page %d out of range; document has %d foreground page(s)", targetPage, len(fgNames))
+		return nil, nil, err
 	}
-	keepName := fgNames[targetPage-1]
 
-	// Clear background page reference on the kept page first, then delete all other pages in reverse order.
+	// Detach BackPage on every page first so Visio never blocks deleting a referenced background page.
 	var keep *ole.IDispatch
-	for i := total; i >= 1; i-- {
+	for i := 1; i <= total; i++ {
 		pV, err := oleutil.GetProperty(pages, "Item", i)
 		if err != nil {
 			continue
 		}
 		p := pV.ToIDispatch()
+		_, _ = oleutil.PutProperty(p, "BackPage", "")
 		if mustStringProp(p, "Name") == keepName {
-			_, _ = oleutil.PutProperty(p, "BackPage", "")
 			p.AddRef()
 			keep = p
 		}
 		pV.Clear()
 	}
 
-	for i := total; i >= 1; i-- {
-		pV, err := oleutil.GetProperty(pages, "Item", i)
+	// Delete non-target foreground pages first, then background pages.
+	for _, delName := range PlanPageDeletions(summaries, keepName) {
+		pV, err := oleutil.GetProperty(pages, "ItemU", delName)
+		if err != nil {
+			pV, err = oleutil.GetProperty(pages, "Item", delName)
+		}
 		if err != nil {
 			continue
 		}
-		p := pV.ToIDispatch()
-		if mustStringProp(p, "Name") != keepName {
+		if p := pV.ToIDispatch(); p != nil {
 			_, _ = oleutil.CallMethod(p, "Delete", 0)
 		}
 		pV.Clear()
@@ -504,27 +507,20 @@ func fitText(sh *ole.IDispatch, grow bool) {
 	}
 	w := getCellResultIU(sh, "Width")
 	tw, ok := measureTextWidth(sh)
-	if !ok || tw <= 0 || (!grow && tw > w*1.001) {
+	if !ok {
 		return
 	}
 	pinX := getCellResultIU(sh, "PinX")
 	locPinX := getCellResultIU(sh, "LocPinX")
-	left := pinX - locPinX
 	align := int(math.Round(getCellResultIU(sh, "Para.HorzAlign")))
-	nw := tw * textSlack
+	nw, newPinX, changed := FitTextBox(w, tw, pinX, locPinX, align, grow)
+	if !changed {
+		return
+	}
 	if err := setCellResultIU(sh, "Width", nw); err != nil {
 		return
 	}
-	var shift float64
-	switch align {
-	case 0:
-		shift = 0
-	case 2:
-		shift = w - nw
-	default:
-		shift = (w - nw) / 2
-	}
-	_ = setCellResultIU(sh, "PinX", left+shift+locPinX)
+	_ = setCellResultIU(sh, "PinX", newPinX)
 }
 
 func measureTextWidth(sh *ole.IDispatch) (float64, bool) {

@@ -64,6 +64,70 @@ type DocInfo struct {
 // DefaultPreviewLimit is the number of top-level shapes listed per page unless --all is set.
 const DefaultPreviewLimit = 12
 
+// TextSlack is the width multiplier applied to TEXTWIDTH(TheText) to prevent unintended wrapping.
+const TextSlack = 1.03
+
+// PageSummary describes a page's name and foreground/background role for page selection.
+type PageSummary struct {
+	Name       string
+	Background bool
+}
+
+// SelectForegroundPage resolves a 1-based foreground page index while ignoring background pages.
+func SelectForegroundPage(pages []PageSummary, targetPage int) (string, error) {
+	var fg []string
+	for _, p := range pages {
+		if !p.Background {
+			fg = append(fg, p.Name)
+		}
+	}
+	if targetPage < 1 || targetPage > len(fg) {
+		return "", fmt.Errorf("page %d out of range; document has %d foreground page(s)", targetPage, len(fg))
+	}
+	return fg[targetPage-1], nil
+}
+
+// PlanPageDeletions returns page names to delete in a safe two-phase order:
+// non-target foreground pages first, then background pages. Deleting background
+// pages last ensures Visio never refuses Page.Delete(0) due to another
+// foreground page still referencing that background page.
+func PlanPageDeletions(pages []PageSummary, keepName string) []string {
+	var fgDel, bgDel []string
+	for _, p := range pages {
+		if p.Name == keepName {
+			continue
+		}
+		if p.Background {
+			bgDel = append(bgDel, p.Name)
+		} else {
+			fgDel = append(fgDel, p.Name)
+		}
+	}
+	return append(fgDel, bgDel...)
+}
+
+// FitTextBox computes the tightened width and adjusted PinX for a pure-text shape
+// while preserving left (0), center (1), or right (2) horizontal alignment.
+// When grow is false (existing VSD input), text wider than its box is assumed to be
+// intentionally wrapped and left untouched.
+func FitTextBox(width, textWidth, pinX, locPinX float64, horzAlign int, grow bool) (newWidth, newPinX float64, changed bool) {
+	if textWidth <= 0 || (!grow && textWidth > width*1.001) {
+		return width, pinX, false
+	}
+	left := pinX - locPinX
+	nw := textWidth * TextSlack
+	var shift float64
+	switch horzAlign {
+	case 0:
+		shift = 0
+	case 2:
+		shift = width - nw
+	default:
+		shift = (width - nw) / 2
+	}
+	return nw, left + shift + locPinX, true
+}
+
 // FlattenText replaces line feeds, carriage returns, and Visio soft line breaks
 // (U+2028) with spaces so each shape summary stays on a single line.
 func FlattenText(text string) string {

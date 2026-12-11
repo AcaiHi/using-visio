@@ -10,6 +10,7 @@ import (
 	"unsafe"
 
 	"github.com/AcaiHi/using-visio/internal/visio"
+	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
 )
 
@@ -256,23 +257,9 @@ func inspectDefaultPrinter() (name, portName string, workOffline, isNetwork bool
 	}
 	info := (*printerInfo2)(unsafe.Pointer(&raw[0]))
 	if info.PortName != nil {
-		portName = utf16PtrToString(info.PortName)
+		portName = windows.UTF16PtrToString(info.PortName)
 	}
 	workOffline = (info.Attributes & printerAttributeWorkOffline) != 0
 	isNetwork = (info.Attributes & printerAttributeNetwork) != 0
 	return name, portName, workOffline, isNetwork
-}
-
-func utf16PtrToString(p *uint16) string {
-	if p == nil {
-		return ""
-	}
-	const maxLen = 1024
-	s := unsafe.Slice(p, maxLen)
-	for i, v := range s {
-		if v == 0 {
-			return syscall.UTF16ToString(s[:i])
-		}
-	}
-	return syscall.UTF16ToString(s)
 }
