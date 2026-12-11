@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="918" height="716" viewBox="0 0 918 716">
+<rect x="0" y="0" width="918" height="716" fill="#FFFFFF"/>
+<title>using-visio Borderless Visio Conversion Workflow</title>
+
+<!-- Phase swimband fills -->
+<rect x="4" y="4" width="910" height="269" fill="#F8FAFC"/>
+<rect x="4" y="275" width="910" height="216" fill="#F0FDFA"/>
+<rect x="4" y="493" width="910" height="186" fill="#F8FAFC"/>
+<!-- Phase left accent bars -->
+<rect x="4" y="4" width="4" height="269" fill="#475569"/>
+<rect x="4" y="275" width="4" height="216" fill="#0D9488"/>
+<rect x="4" y="493" width="4" height="186" fill="#1E293B"/>
+<!-- Phase dividers -->
+<g stroke="#E2E8F0" stroke-width="1">
+<line x1="4" y1="274" x2="914" y2="274"/>
+<line x1="4" y1="492" x2="914" y2="492"/>
+<line x1="4" y1="680" x2="914" y2="680"/>
+</g>
+
+<!-- Control flow edges -->
+<path d="M562 36 V48" stroke="#334155" stroke-width="1.2" fill="none"/>
+<path d="M548 132 H414 Q406 132 406 140 V166" stroke="#334155" stroke-width="1.2" fill="none"/>
+<path d="M406 220 V238 Q406 246 414 246 H545" stroke="#334155" stroke-width="1.2" fill="none"/>
+<path d="M576 132 H710 Q718 132 718 140 V166" stroke="#334155" stroke-width="1.2" fill="none"/>
+<path d="M718 220 V238 Q718 246 710 246 H579" stroke="#334155" stroke-width="1.2" fill="none"/>
+<path d="M562 102 V114" stroke="#334155" stroke-width="1.2" fill="none"/>
+<path d="M562 255 V287" stroke="#334155" stroke-width="1.2" fill="none"/>
+<path d="M562 341 V353" stroke="#334155" stroke-width="1.2" fill="none"/>
+<path d="M562 407 V419" stroke="#334155" stroke-width="1.2" fill="none"/>
+<path d="M562 473 V505" stroke="#334155" stroke-width="1.2" fill="none"/>
+<path d="M562 559 V571" stroke="#334155" stroke-width="1.2" fill="none"/>
+<path d="M562 625 V637" stroke="#334155" stroke-width="1.2" fill="none"/>
+<polygon points="562,54 558.5,47 565.5,47" fill="#334155"/>
+<polygon points="406,172 402.5,165 409.5,165" fill="#334155"/>
+<polygon points="551,246 544,242.5 544,249.5" fill="#334155"/>
+<polygon points="718,172 714.5,165 721.5,165" fill="#334155"/>
+<polygon points="573,246 580,242.5 580,249.5" fill="#334155"/>
+<polygon points="562,120 558.5,113 565.5,113" fill="#334155"/>
+<polygon points="562,293 558.5,286 565.5,286" fill="#334155"/>
+<polygon points="562,359 558.5,352 565.5,352" fill="#334155"/>
+<polygon points="562,425 558.5,418 565.5,418" fill="#334155"/>
+<polygon points="562,511 558.5,504 565.5,504" fill="#334155"/>
+<polygon points="562,577 558.5,570 565.5,570" fill="#334155"/>
+<polygon points="562,643 558.5,636 565.5,636" fill="#334155"/>
+
+<!-- UML nodes -->
+<circle cx="562" cy="29" r="7" fill="#0F172A"/>
+<rect x="421" y="54" width="282" height="48" rx="7" fill="#FFFFFF" stroke="#475569" stroke-width="1.4"/>
+<rect x="265" y="172" width="282" height="48" rx="7" fill="#FFFFFF" stroke="#0D9488" stroke-width="1.4"/>
+<rect x="577" y="172" width="282" height="48" rx="7" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.4"/>
+<polygon points="562,120 576,132 562,144 548,132" fill="#FFFFFF" stroke="#475569" stroke-width="1.4"/>
+<rect x="421" y="293" width="282" height="48" rx="7" fill="#FFFFFF" stroke="#0D9488" stroke-width="1.4"/>
+<rect x="421" y="359" width="282" height="48" rx="7" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.4"/>
+<rect x="421" y="425" width="282" height="48" rx="7" fill="#FFFFFF" stroke="#0D9488" stroke-width="1.4"/>
+<rect x="421" y="511" width="282" height="48" rx="7" fill="#FFFFFF" stroke="#475569" stroke-width="1.4"/>
+<rect x="421" y="577" width="282" height="48" rx="7" fill="#FFFFFF" stroke="#D97706" stroke-width="1.4"/>
+<circle cx="562" cy="652" r="9" fill="#FFFFFF" stroke="#0F172A" stroke-width="1.4"/>
+<circle cx="562" cy="652" r="5" fill="#0F172A"/>
+
+<!-- Merge nodes -->
+<polygon points="562,237 573,246 562,255 551,246" fill="#FFFFFF" stroke="#475569" stroke-width="1.4"/>
+
+<!-- Step labels -->
+<text x="562" y="74" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="11" font-weight="bold" fill="#0F172A">Run Environment &amp; Printer Preflight</text>
+<text x="562" y="90" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="9" fill="#64748B">Win32 registry, WSD printer &amp; desktop</text>
+<text x="406" y="192" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="11" font-weight="bold" fill="#0F172A">Run Pure-Go visioSafeSVG Sanitizer</text>
+<text x="406" y="208" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="9" fill="#64748B">Rewrite markers &amp; percentage size</text>
+<text x="718" y="192" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="11" font-weight="bold" fill="#0F172A">Select Foreground Page &amp; Detach BG</text>
+<text x="718" y="208" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="9" fill="#64748B">FG index &amp; two-phase page deletion</text>
+<text x="562" y="313" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="11" font-weight="bold" fill="#0F172A">Launch Headless Visio &amp; Track PIDs</text>
+<text x="562" y="329" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="9" fill="#64748B">go-ole STA thread, AlertResponse = 7</text>
+<text x="562" y="379" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="11" font-weight="bold" fill="#0F172A">Fit Text Boxes &amp; Zero Page Margins</text>
+<text x="562" y="395" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="9" fill="#64748B">TEXTWIDTH x 1.03 &amp; ResizeToFitContents</text>
+<text x="562" y="445" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="11" font-weight="bold" fill="#0F172A">Save Borderless VSD &amp; Clean Leaked PIDs</text>
+<text x="562" y="461" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="9" fill="#64748B">Write OLE VSD; kill only leaked PIDs</text>
+<text x="562" y="531" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="11" font-weight="bold" fill="#0F172A">Inspect Output Pages &amp; Text Read-Only</text>
+<text x="562" y="547" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="9" fill="#64748B">info --all verifies 1 FG page, no BG</text>
+<text x="562" y="597" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="11" font-weight="bold" fill="#0F172A">Deliver Borderless VSD for Office</text>
+<text x="562" y="613" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="9" fill="#64748B">Insert Object; double-click in Visio</text>
+
+<!-- Guard and branch labels -->
+<text x="562" y="156" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="10" fill="#0F172A">Which Input Format Is Provided?</text>
+<text x="477" y="126" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="9.5" fill="#0F172A">[.svg vector]</text>
+<text x="647" y="126" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="9.5" fill="#0F172A">[.vsd / .vsdx]</text>
+
+<!-- Phase headers -->
+<text x="20" y="26" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="bold" fill="#475569">Phase 1: Preflight &amp; Input Preprocessing</text>
+<text x="20" y="41" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="10" fill="#64748B">Detect printer and desktop hazards early, then route by source format</text>
+<text x="20" y="297" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="bold" fill="#0D9488">Phase 2: Native Go COM Borderless Pipeline</text>
+<text x="20" y="312" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="10" fill="#64748B">Single binary talks directly to Visio.InvisibleApp without Python</text>
+<text x="20" y="515" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="bold" fill="#1E293B">Phase 3: Read-Only Verification &amp; Delivery</text>
+<text x="20" y="530" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="10" fill="#64748B">Verify single foreground page and text integrity before Office embedding</text>
+
+<!-- Callout notes -->
+<path d="M711 449 Q737 431 763 443" stroke="#0D9488" stroke-width="1" fill="none"/>
+<circle cx="711" cy="449" r="3.2" fill="#0D9488"/>
+<text x="769" y="446" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="9.5" fill="#334155">2.85 MB static binary</text>
+<text x="769" y="459" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="9.5" fill="#334155">106.7 MB/s SVG sanitize</text>
+
+<!-- Legend -->
+<circle cx="308.47" cy="699" r="5" fill="#0F172A"/>
+<circle cx="325.47" cy="699" r="6.5" fill="#FFFFFF" stroke="#0F172A" stroke-width="1.2"/>
+<circle cx="325.47" cy="699" r="3.5" fill="#0F172A"/>
+<text x="339.47" y="702.5" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="9.5" fill="#334155">Start / End</text>
+<rect x="417.42" y="692" width="24" height="14" rx="4" fill="#FFFFFF" stroke="#334155" stroke-width="1.4"/>
+<text x="447.42" y="702.5" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="9.5" fill="#334155">Activity</text>
+<polygon points="517.27,692 526.27,699 517.27,706 508.27,699" fill="#FFFFFF" stroke="#334155" stroke-width="1.4"/>
+<text x="532.27" y="702.5" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="9.5" fill="#334155">Decision / Merge</text>
+</svg>

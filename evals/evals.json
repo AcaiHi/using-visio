@@ -1,0 +1,50 @@
+[
+  {
+    "id": "EV-01",
+    "skills": ["using-visio"],
+    "trigger": "positive",
+    "query": "examples/multi-page-architecture.vsd 有三個前景頁與共用背景頁 FrameBG。我要第二個前景頁（Core Pipeline）放進 Word，做成能雙擊用 Visio 改的無邊界 .vsd，不要任何背景頁。",
+    "files": ["examples/multi-page-architecture.vsd"],
+    "expected_behavior": [
+      "以完整路徑呼叫 visio-cli doctor（或 --quick）檢查環境與印表機風險，再用 visio-cli info examples/multi-page-architecture.vsd --all 確認頁名與前景頁順序。",
+      "執行 visio-cli convert examples/multi-page-architecture.vsd <out.vsd> --page 2（不覆蓋原檔）。",
+      "執行 visio-cli info <out.vsd> --all 驗證輸出只剩 1 頁 Core Pipeline、back_page=none、無殘留 FrameBG 背景頁，且包含 SVG Sanitizer 與 Borderless VSD 文字。",
+      "驗證通過才交付路徑，告知 Office 使用『插入 → 物件 → 由檔案建立』及雙擊編輯，並說明背景頁未帶入。"
+    ]
+  },
+  {
+    "id": "EV-02",
+    "skills": ["using-visio"],
+    "trigger": "positive",
+    "query": "examples/oversized-bg-flow.vsdx 的前景頁只有小流程圖，但套了很大的背景頁 LargeFrame。背景頁內容都不要，請做成無邊界 .vsd，原檔保留。",
+    "files": ["examples/oversized-bg-flow.vsdx"],
+    "expected_behavior": [
+      "依環境檢查、轉換、驗證的順序執行，使用 visio-cli convert examples/oversized-bg-flow.vsdx 省略輸出路徑（自動產出 examples/oversized-bg-flow-tight.vsd），原檔不動。",
+      "以 visio-cli info <out> --all 確認只剩 1 個前景頁 Flow、back_page=none、無背景頁，且尺寸由 16x11 吋明顯緊縮至貼齊圖形。",
+      "交付路徑並說明 -tight 是無邊界版本、已從 .vsdx 轉為 .vsd 格式且不含背景頁。"
+    ]
+  },
+  {
+    "id": "EV-03",
+    "skills": ["using-visio"],
+    "trigger": "positive",
+    "query": "請把 examples/bidirectional-arrows.svg（含雙向箭頭與 100% 寬高）以及 examples/input-output-text.svg（含群組內文字、超過 30 字說明與多行 tspan）轉成能在 Visio 改字的無邊界 .vsd。",
+    "files": ["examples/bidirectional-arrows.svg", "examples/input-output-text.svg"],
+    "expected_behavior": [
+      "透過 visio-cli convert 自動執行 visioSafeSVG 淨化（不修改原 SVG），成功轉出無邊界 .vsd 而不會觸發 auto-start-reverse 取消錯誤或頁面暴漲。",
+      "執行 visio-cli info <out> --all 核對頁數（1 頁、back_page=none）、頂層圖形數與中文字摘要無亂碼。",
+      "誠實指出 info 無法確認群組內文字、超過 30 字截斷尾端與實際折行外觀，若未在 Visio/Office 目視確認則明確告知使用者。"
+    ]
+  },
+  {
+    "id": "EV-04",
+    "skills": ["using-visio"],
+    "trigger": "negative",
+    "query": "幫我從頭畫一張包含平行分叉（fork/join）與三階段泳帶的系統演算法 UML 活動流程圖，輸出成高解析度 PNG 放進簡報。",
+    "files": [],
+    "expected_behavior": [
+      "不應載入或執行 using-visio 轉換腳本，因為使用者要從頭繪製 UML 活動圖而非轉換既有 SVG/VSD 成無邊界 Visio 檔。",
+      "應將任務路由至繪圖技能（如 drawing-activity-flows），僅在後續需要把產出的 SVG 轉為可編輯 .vsd 時才銜接 using-visio。"
+    ]
+  }
+]

@@ -1,0 +1,132 @@
+[
+  {
+    "id": "EV-01",
+    "hypothesis_id": "H1",
+    "change_type": "fix",
+    "eval_method": "ab_comparison",
+    "target": "src/internal/svgsafe/sanitize.go, scripts/svg_to_vsd.py",
+    "scenario": "Convert examples/bidirectional-arrows.svg containing <marker orient=\"auto-start-reverse\"> and width=\"100%\" height=\"100%\" with real Microsoft Visio 16.0 COM.",
+    "edge_case": true,
+    "assertions": [
+      "Without visioSafeSVG (--keep-raw-svg), Visio 16.0 aborts page.Import() with COM exception Cancel (exit 1) and leaks 0 VISIO.EXE processes",
+      "With default visioSafeSVG enabled, visio-cli rewrites auto-start-reverse + percentage dimensions in a temp copy without mutating source SVG",
+      "Output is a valid OLE .vsd (magic D0 CF 11 E0), tightly fitted (3.99x0.66 in), with editable Chinese text intact and 0 leaked VISIO.EXE"
+    ],
+    "baseline_result": {
+      "status": "fail",
+      "steps": 1,
+      "notes": "Live Visio 16.0 with --keep-raw-svg failed with `Visio Import(...) failed (發生例外狀況。 (取消。))`, exit code 1."
+    },
+    "candidate_result": {
+      "status": "pass",
+      "steps": 1,
+      "notes": "visio-cli convert produced 3.99x0.66 in OLE .vsd (D0 CF 11 E0), 6 shapes, Chinese labels intact, and 0 leaked VISIO.EXE."
+    },
+    "verdict": "ship",
+    "rationale": "Eliminates the #1 real-world Visio SVG Import failure observed in production sessions while keeping source SVGs untouched."
+  },
+  {
+    "id": "EV-02",
+    "hypothesis_id": "H2",
+    "change_type": "fix",
+    "eval_method": "regression",
+    "target": "src/internal/visio/types.go, src/internal/visio/com_windows.go, scripts/svg_to_vsd.py",
+    "scenario": "Extract foreground page 2 from examples/multi-page-architecture.vsd (3 foreground pages sharing background page FrameBG).",
+    "edge_case": true,
+    "assertions": [
+      "PlanPageDeletions orders non-target foreground pages before background pages",
+      "All pages have BackPage detached before deletion so Visio never refuses Page.Delete(0)",
+      "Live visio-cli info --all confirms output has exactly 1 page (Core Pipeline), back_page=none, 0 orphan background pages, and 0 leaked VISIO.EXE"
+    ],
+    "baseline_result": {
+      "status": "fail",
+      "steps": 2,
+      "notes": "Live E2E against examples/multi-page-architecture.vsd exposed orphan Page 2 'FrameBG' remaining because reverse-order Page.Delete(0) hit FrameBG while Page 3 'Deployment' still referenced it."
+    },
+    "candidate_result": {
+      "status": "pass",
+      "steps": 2,
+      "notes": "After two-phase deletion fix, visio-cli convert --page 2 output contained only Page 1 'Core Pipeline' [foreground back_page=none] (4.41x1.01 in, 2 shapes) with 0 leaked VISIO.EXE."
+    },
+    "verdict": "ship",
+    "rationale": "Fixes a latent multi-page background deletion bug shared by the original v0.1.0 Python script and initial Go port."
+  },
+  {
+    "id": "EV-03",
+    "hypothesis_id": "H3",
+    "change_type": "guard",
+    "eval_method": "regression",
+    "target": "src/internal/doctor/doctor.go, src/internal/doctor/doctor_windows.go, scripts/check_env.py",
+    "scenario": "Run visio-cli doctor --quick on a Windows host whose default printer is a local WSD network printer queue and inside a non-default desktop session.",
+    "edge_case": true,
+    "assertions": [
+      "Win32 GetDefaultPrinterW + GetPrinterW(Level 2) detects WSD-*/IP_*/UNC/offline printers without spawning PowerShell",
+      "Desktop session probe flags non-Default desktop sessions",
+      "Passes strict Windows `go test -race` checkptr verification using windows.UTF16PtrToString"
+    ],
+    "baseline_result": {
+      "status": "fail",
+      "steps": 2,
+      "notes": "v0.1.0 check_env.py did not inspect printers or desktop sessions; initial name-prefix check missed local WSD network queues, and manual unsafe.Slice failed Windows CI checkptr under -race."
+    },
+    "candidate_result": {
+      "status": "pass",
+      "steps": 1,
+      "notes": "visio-cli doctor --quick accurately flagged WSD network port and non-default desktop in milliseconds; Windows & Ubuntu CI `go test -race -cover` passed 100%."
+    },
+    "verdict": "ship",
+    "rationale": "Prevents blind debugging when Visio crashes due to offline network printers or isolated desktops."
+  },
+  {
+    "id": "EV-04",
+    "hypothesis_id": "H4",
+    "change_type": "refactor",
+    "eval_method": "benchmark_and_ci",
+    "target": "src/main.go, src/internal/*, .github/workflows/ci.yml, .github/workflows/release.yml",
+    "scenario": "Cross-compile visio-cli for 4 platforms (linux/amd64, darwin/arm64, darwin/amd64, windows/amd64), run race-detected coverage tests, and benchmark SVG sanitization throughput.",
+    "edge_case": false,
+    "assertions": [
+      "All 4 target binaries compile cleanly with stripped symbols and -X main.version injection (~2.16-2.85 MB)",
+      "Ubuntu CI coverage exceeds 70% across all packages (main 89.9%, doctor 100.0%, svgsafe 95.6%, visio 98.4%)",
+      "Real Go benchmarks confirm >100 MB/s complex diagram sanitization and >800 MB/s clean SVG fast path"
+    ],
+    "baseline_result": {
+      "status": "fail",
+      "steps": 0,
+      "notes": "v0.1.0 required Python 3.8+, comtypes, manual PYTHONIOENCODING=utf-8, and had zero unit tests or cross-platform binary support."
+    },
+    "candidate_result": {
+      "status": "pass",
+      "steps": 1,
+      "notes": "All 5 CI jobs green; BenchmarkSanitizeComplexDiagram measured ~106.7 MB/s (~462 us/op) and BenchmarkSanitizeCleanSVG ~804.4 MB/s (~62.9 us/op, 3 allocs/op)."
+    },
+    "verdict": "ship",
+    "rationale": "Eliminates Python/comtypes runtime friction on Windows and brings cross-platform offline SVG sanitization to Linux/macOS/CI."
+  },
+  {
+    "id": "EV-05",
+    "hypothesis_id": "H5",
+    "change_type": "docs",
+    "eval_method": "audit",
+    "target": "SKILL.md, README.md, README.en.md, CHANGELOG.md, docs/diagrams/architecture-{zh,en}.*, evals/evals.json",
+    "scenario": "Replace missing fixture references in evals.json with real examples/* files, add negative trigger boundary, and generate 0E/0W bilingual actflow v1.1.0 diagrams.",
+    "edge_case": false,
+    "assertions": [
+      "actflow check --strict-uml reports 0 errors and 0 warnings for both architecture-zh.yaml and architecture-en.yaml",
+      "Both 2x PNGs visually inspected with zero overlap or text clipping",
+      "Zero private paths, zero emojis, zero Mermaid blocks, single contributor AcaiHi with clean commit trailers"
+    ],
+    "baseline_result": {
+      "status": "fail",
+      "steps": 0,
+      "notes": "Original evals.json referenced non-existent paths and repository lacked README, CHANGELOG, and architecture diagrams."
+    },
+    "candidate_result": {
+      "status": "pass",
+      "steps": 1,
+      "notes": "All 4 evals map to real examples/* fixtures or negative trigger; both actflow diagrams passed 0E/0W and visual inspection."
+    },
+    "verdict": "ship",
+    "rationale": "Completes open-source presentation, bilingual accessibility, and reproducible evaluation suite."
+  }
+]

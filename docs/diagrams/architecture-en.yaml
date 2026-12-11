@@ -1,0 +1,77 @@
+title: using-visio Borderless Visio Conversion Workflow
+theme: clean
+lang: en
+legend: true
+phases:
+  - id: phase_preflight
+    title: "Phase 1: Preflight & Input Preprocessing"
+    subtitle: "Detect printer and desktop hazards early, then route by source format"
+    color: slate
+    nodes:
+      - type: start
+        id: start
+      - type: step
+        id: run_doctor
+        label: "Run Environment & Printer Preflight"
+        sub: "Win32 registry, WSD printer & desktop"
+        color: slate
+      - type: choice
+        id: route_input
+        label: "Which Input Format Is Provided?"
+        merge: true
+        branches:
+          - guard: "[.svg vector]"
+            nodes:
+              - type: step
+                id: sanitize_svg
+                label: "Run Pure-Go visioSafeSVG Sanitizer"
+                sub: "Rewrite markers & percentage size"
+                color: teal
+          - guard: "[.vsd / .vsdx]"
+            nodes:
+              - type: step
+                id: plan_pages
+                label: "Select Foreground Page & Detach BG"
+                sub: "FG index & two-phase page deletion"
+                color: blue
+
+  - id: phase_com
+    title: "Phase 2: Native Go COM Borderless Pipeline"
+    subtitle: "Single binary talks directly to Visio.InvisibleApp without Python"
+    color: teal
+    nodes:
+      - type: step
+        id: launch_com
+        label: "Launch Headless Visio & Track PIDs"
+        sub: "go-ole STA thread, AlertResponse = 7"
+        color: teal
+      - type: step
+        id: fit_and_resize
+        label: "Fit Text Boxes & Zero Page Margins"
+        sub: "TEXTWIDTH x 1.03 & ResizeToFitContents"
+        color: blue
+      - type: step
+        id: save_and_clean
+        label: "Save Borderless VSD & Clean Leaked PIDs"
+        sub: "Write OLE VSD; kill only leaked PIDs"
+        note:
+          side: right
+          text: "2.85 MB static binary\n106.7 MB/s SVG sanitize"
+
+  - id: phase_verify
+    title: "Phase 3: Read-Only Verification & Delivery"
+    subtitle: "Verify single foreground page and text integrity before Office embedding"
+    color: charcoal
+    nodes:
+      - type: step
+        id: inspect_output
+        label: "Inspect Output Pages & Text Read-Only"
+        sub: "info --all verifies 1 FG page, no BG"
+        color: slate
+      - type: step
+        id: deliver_office
+        label: "Deliver Borderless VSD for Office"
+        sub: "Insert Object; double-click in Visio"
+        color: amber
+      - type: end
+        id: end
