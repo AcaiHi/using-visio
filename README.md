@@ -91,29 +91,26 @@
 所有子命令的旗標都可以放在檔案路徑前面或後面，也全數支援 `--json`：
 
 ```powershell
-# 設定執行檔路徑（Windows PowerShell）
-$EXE = "$HOME\.claude\skills\using-visio\bin\visio-cli.exe"
-
 # 1. 環境與印表機風險檢查（--quick 只查登錄檔與印表機，不啟動 Visio）
-& $EXE doctor
-& $EXE doctor --quick --json
+visio-cli doctor
+visio-cli doctor --quick --json
 
 # 2. 離線 SVG 淨化（Linux / macOS / Windows 皆可用）
-& $EXE sanitize-svg examples/bidirectional-arrows.svg -o safe.svg
-& $EXE sanitize-svg examples/bidirectional-arrows.svg --check   # 需改寫回傳 exit 3
-& $EXE sanitize-svg diagram.svg --in-place
+visio-cli sanitize-svg examples/bidirectional-arrows.svg -o safe.svg
+visio-cli sanitize-svg examples/bidirectional-arrows.svg --check   # 需改寫回傳 exit 3
+visio-cli sanitize-svg diagram.svg --in-place
 
 # 3. 轉成無邊界 .vsd（Windows + Microsoft Visio）
-& $EXE convert examples/bidirectional-arrows.svg
-& $EXE convert examples/multi-page-architecture.vsd out.vsd --page 2
-& $EXE convert examples/oversized-bg-flow.vsdx --json           # 預設輸出 *-tight.vsd
+visio-cli convert examples/bidirectional-arrows.svg
+visio-cli convert examples/multi-page-architecture.vsd out.vsd --page 2
+visio-cli convert examples/oversized-bg-flow.vsdx --json           # 預設輸出 *-tight.vsd
 
 # 4. 唯讀檢視 Visio 檔頁面與文字
-& $EXE info out.vsd --all
-& $EXE info out.vsd --all --json
+visio-cli info out.vsd --all
+visio-cli info out.vsd --all --json
 
 # 5. 查看版本
-& $EXE --version
+visio-cli --version
 ```
 
 ---
@@ -162,20 +159,18 @@ using-visio/
 
 ## 安裝
 
-### 方式一：從 GitHub Releases 直接下載執行檔（免安裝 Go 與 Python）
+### 方式一：從 GitHub Releases 下載執行檔並放入 `PATH`（免安裝 Go 與 Python）
 
-1. 下載此 skill 到你的技能目錄：
-   ```bash
-   git clone https://github.com/AcaiHi/using-visio.git ~/.claude/skills/using-visio
-   ```
-2. 前往 [Releases](https://github.com/AcaiHi/using-visio/releases) 下載對應作業系統的二進位檔，放入 `~/.claude/skills/using-visio/bin/visio-cli`（Windows 為 `visio-cli.exe`）。
+1. 前往 [Releases](https://github.com/AcaiHi/using-visio/releases) 下載對應作業系統的二進位檔，重新命名為 `visio-cli`（Windows 為 `visio-cli.exe`）並放至任一已加入 `PATH` 的目錄（例如 `%USERPROFILE%\bin` 或 `~/.local/bin`）。
+2. 如需同時作為 Agent Skill 使用，將本專案 clone 至你的 Agent 技能目錄即可。
 
-### 方式二：從原始碼自行編譯（需 Go 1.24+）
+### 方式二：從原始碼自行編譯並安裝到 `PATH`（需 Go 1.24+）
 
 ```bash
-git clone https://github.com/AcaiHi/using-visio.git ~/.claude/skills/using-visio
-cd ~/.claude/skills/using-visio/src
-go build -ldflags "-s -w -X main.version=v1.0.0" -o ../bin/visio-cli.exe .   # macOS / Linux 省略 .exe
+git clone https://github.com/AcaiHi/using-visio.git
+cd using-visio/src
+# 安裝至 GOPATH/bin（確認 $(go env GOPATH)/bin 已加入 PATH）
+go build -ldflags "-s -w -X main.version=v1.0.1" -o "$(go env GOPATH)/bin/visio-cli" .   # Windows 請加上 .exe 副檔名
 
 # 選用：執行完整回歸測試與微基準測試
 go test -race -cover -v ./...

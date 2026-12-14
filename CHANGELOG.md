@@ -4,6 +4,15 @@
 
 ---
 
+## [1.0.1] - 2026-12-14
+
+### Changed
+- **接入共用衛生閘門（`AcaiHi/skill-ci`）**：於 `.github/workflows/ci.yml` 新增 `hygiene` job 執行 `AcaiHi/skill-ci/.github/workflows/skill-hygiene.yml@v1`（#9）。
+- **跨平台可攜 `PATH` 命令契約**：改寫 `SKILL.md`、`README.md` 與 `README.en.md`，移除個人目錄與 PowerShell `& $EXE` 探測樣板，統一改為直接透過 `PATH` 呼叫 `visio-cli` 並補齊安裝至 `PATH` 指南；負觸發邊界改以能力語意表述。
+- **RFC 5737 測試 IP 規範化**：將 `src/internal/doctor/doctor_test.go` 中的私有網段範例 IP 全面改為 RFC 5737 測試網段（`192.0.2.5`、`198.51.100.50`）。
+
+---
+
 ## [1.0.0] - 2026-12-11
 
 **原生 Go 核心重構（`visio-cli`）＋ 完整跨平台測試與雙語文件**：以單一 Go 執行檔（Windows stripped 約 2.85 MB）全面承接 SVG 淨化、環境診斷、無邊界轉換與唯讀檢視，免除 Windows 使用者安裝 Python 與 `comtypes` 的門檻，並讓 `sanitize-svg` 100% 跨平台離線可用（#3、#4、#5、#6、#7、#8）。
