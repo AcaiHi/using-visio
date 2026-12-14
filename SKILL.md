@@ -6,25 +6,16 @@ description: >-
   雙擊可回 Visio 編輯；另提供跨平台離線 SVG 淨化（sanitize-svg）、Win32 環境與離線印表機檢查（doctor）與唯讀檢視（info）。
   當使用者說「svg 轉 vsd」「做成無邊界 vsd」「vsd 插入 Office 有白邊」「要能用 Visio 改的圖」「檢查 Visio 環境」「這個 vsd 裡有什麼」「清理 SVG 給 Visio 匯入」，
   或提供 .svg、.vsd、.vsdx 並要轉成或查看 Visio 檔時使用。
-  邊界：只負責產生、淨化與驗證 Visio 檔，不負責放進 Office 文件的哪個位置；從頭繪製 UML 活動圖或流程圖請用 drawing-activity-flows；產生可編輯數學公式請用 using-mathtype。
+  邊界：只負責產生、淨化與驗證 Visio 檔，不負責放進 Office 文件的哪個位置，也不負責從頭繪製 UML 活動圖／流程圖或產生可編輯數學公式物件。
 ---
 
 # 無邊界 Visio 檔（`visio-cli`）
 
 把 SVG 或既有 Visio 檔的指定前景頁做成無邊界 Visio 檔：Office 嵌入後的大小剛好等於圖形本身，雙擊可回 Visio 編輯。原生 Go 單一執行檔 `visio-cli` 在 Windows 直連 `Visio.InvisibleApp`（免安裝 Python 與 `comtypes`），並在 Linux / macOS / Windows 皆可離線執行 `sanitize-svg`。
 
-## 執行檔位置（勿用相對路徑 `bin/visio-cli.exe`）
+## 執行前提
 
-代理人的工作目錄通常位於專案根目錄而非本技能目錄，請一律使用完整路徑呼叫：
-
-- **PowerShell (Windows)**：
-  `$EXE = "$HOME\.agents-hub\skills\using-visio\bin\visio-cli.exe"`
-  （若未安裝 `.agents-hub`，改用 `"$HOME\.claude\skills\using-visio\bin\visio-cli.exe"`）
-- **WSL / Bash（呼叫 Windows Visio COM 時用 `.exe`，離線 `sanitize-svg` 可用原生二進位檔）**：
-  `EXE="$HOME/.claude/skills/using-visio/bin/visio-cli"`（Windows COM 需呼叫 Windows 宿主 `visio-cli.exe`）
-
-若本機尚無編譯檔，於本技能 `src/` 目錄執行：
-`go build -ldflags "-s -w" -o ../bin/visio-cli.exe .`（macOS / Linux 省略 `.exe`）。
+以下指令假設 `visio-cli` 已安裝於 `PATH`；未安裝請見 [README.md](README.md)（在 WSL 中若需呼叫 Windows Visio COM，請使用 Windows 宿主端的 `visio-cli.exe`）。
 
 ## 依賴說明
 
@@ -43,15 +34,15 @@ description: >-
 - [ ] 4. 交付檔案路徑與 Office 插入方式
 ```
 
-1. **檢查環境**：每個工作階段第一次使用，或轉換異常時執行 `& $EXE doctor`（不啟動 Visio 的快檢加 `--quick`）。
+1. **檢查環境**：每個工作階段第一次使用，或轉換異常時執行 `visio-cli doctor`（不啟動 Visio 的快檢加 `--quick`）。
    - 若結束碼非 0，先補齊標為 `[MISS]` 的必要項目。
    - 若 `[WARN]` 指出預設印表機為離線或網路連接埠（如 `WSD-*`、`IP_*`、UNC 路徑），提醒使用者先切換預設印表機為「Microsoft Print to PDF」再轉檔，避免 Visio 閃退或卡死。
    - 若 `[WARN]` 指出目前處於非互動桌面（如隔離桌面 / Session 0）且 COM 啟動失敗，請於使用者互動式桌面終端執行。
 2. **轉換**：
-   - **SVG 來源**：`& $EXE convert flow.svg`（預設輸出 `flow.vsd`）。內建純 Go `visioSafeSVG` 會自動於暫存複本改寫 `orient="auto-start-reverse"` 與百分比 `width`/`height`（不更動原檔），並於偵測到 `<foreignObject>` 時發出警告。
-   - **既有 Visio 檔**：先跑 `& $EXE info arch.vsdx --all` 確認頁名、前景頁順序與是否套用背景頁，再執行 `& $EXE convert arch.vsdx --page 2`（省略輸出路徑時預設產出 `arch-tight.vsd`）。`--page` **只計算前景頁**，背景頁不計。
-   - **僅離線淨化 SVG（CI / WSL / Linux / macOS）**：`& $EXE sanitize-svg input.svg -o safe.svg` 或 `& $EXE sanitize-svg input.svg --check`（需改寫時回傳結束碼 3）。
-3. **驗證**：執行 `& $EXE info <輸出檔> --all`，逐項確認：
+   - **SVG 來源**：`visio-cli convert flow.svg`（預設輸出 `flow.vsd`）。內建純 Go `visioSafeSVG` 會自動於暫存複本改寫 `orient="auto-start-reverse"` 與百分比 `width`/`height`（不更動原檔），並於偵測到 `<foreignObject>` 時發出警告。
+   - **既有 Visio 檔**：先跑 `visio-cli info arch.vsdx --all` 確認頁名、前景頁順序與是否套用背景頁，再執行 `visio-cli convert arch.vsdx --page 2`（省略輸出路徑時預設產出 `arch-tight.vsd`）。`--page` **只計算前景頁**，背景頁不計。
+   - **僅離線淨化 SVG（CI / WSL / Linux / macOS）**：`visio-cli sanitize-svg input.svg -o safe.svg` 或 `visio-cli sanitize-svg input.svg --check`（需改寫時回傳結束碼 3）。
+3. **驗證**：執行 `visio-cli info <輸出檔> --all`，逐項確認：
    - 只剩 **1 個前景頁**，且顯示 `back_page=none`（沒有任何殘留背景頁）。
    - 文字都在：SVG 來源與原檔 `<text>` 比對；Visio 來源與第 2 步列出的來源頁圖形清單比對。
    - 有缺漏時，修正來源後重跑第 2 步，**通過才交付**。

@@ -40,7 +40,7 @@ func TestPrinterRiskHint(t *testing.T) {
 		},
 		{
 			name:       "IPP URL printer",
-			printer:    "ipp://10.0.0.5/printers/laser",
+			printer:    "ipp://192.0.2.5/printers/laser",
 			wantSubstr: "network printer",
 		},
 		{
@@ -52,13 +52,13 @@ func TestPrinterRiskHint(t *testing.T) {
 		{
 			name:       "IPv4 port",
 			printer:    "Lab Laser",
-			port:       "192.168.1.50",
+			port:       "198.51.100.50",
 			wantSubstr: "network port",
 		},
 		{
 			name:       "IP_ prefix port",
 			printer:    "Lab Laser",
-			port:       "IP_192.168.1.50",
+			port:       "IP_198.51.100.50",
 			wantSubstr: "network port",
 		},
 		{

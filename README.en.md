@@ -91,29 +91,26 @@ Offline unit test coverage (Ubuntu CI `go test -race -cover`): `main` **89.9%**,
 Flags can be placed before or after positional arguments, and every subcommand supports `--json`:
 
 ```powershell
-# Resolve binary path (Windows PowerShell)
-$EXE = "$HOME\.claude\skills\using-visio\bin\visio-cli.exe"
-
 # 1. Environment & printer preflight (--quick skips launching Visio)
-& $EXE doctor
-& $EXE doctor --quick --json
+visio-cli doctor
+visio-cli doctor --quick --json
 
 # 2. Offline SVG sanitization (works on Linux, macOS, and Windows)
-& $EXE sanitize-svg examples/bidirectional-arrows.svg -o safe.svg
-& $EXE sanitize-svg examples/bidirectional-arrows.svg --check   # exits 3 if rewrite needed
-& $EXE sanitize-svg diagram.svg --in-place
+visio-cli sanitize-svg examples/bidirectional-arrows.svg -o safe.svg
+visio-cli sanitize-svg examples/bidirectional-arrows.svg --check   # exits 3 if rewrite needed
+visio-cli sanitize-svg diagram.svg --in-place
 
 # 3. Convert to borderless .vsd (Windows + Microsoft Visio)
-& $EXE convert examples/bidirectional-arrows.svg
-& $EXE convert examples/multi-page-architecture.vsd out.vsd --page 2
-& $EXE convert examples/oversized-bg-flow.vsdx --json           # defaults to *-tight.vsd
+visio-cli convert examples/bidirectional-arrows.svg
+visio-cli convert examples/multi-page-architecture.vsd out.vsd --page 2
+visio-cli convert examples/oversized-bg-flow.vsdx --json           # defaults to *-tight.vsd
 
 # 4. Read-only Visio inspection
-& $EXE info out.vsd --all
-& $EXE info out.vsd --all --json
+visio-cli info out.vsd --all
+visio-cli info out.vsd --all --json
 
 # 5. Version
-& $EXE --version
+visio-cli --version
 ```
 
 ---
@@ -162,20 +159,18 @@ using-visio/
 
 ## Installation
 
-### Option 1: Download Prebuilt Binary from GitHub Releases (No Go or Python Required)
+### Option 1: Download Prebuilt Binary from GitHub Releases into `PATH` (No Go or Python Required)
 
-1. Clone this skill into your skills directory:
-   ```bash
-   git clone https://github.com/AcaiHi/using-visio.git ~/.claude/skills/using-visio
-   ```
-2. Download the binary for your platform from [Releases](https://github.com/AcaiHi/using-visio/releases) and place it at `~/.claude/skills/using-visio/bin/visio-cli` (`visio-cli.exe` on Windows).
+1. Download the binary for your platform from [Releases](https://github.com/AcaiHi/using-visio/releases), rename it to `visio-cli` (`visio-cli.exe` on Windows), and place it in any directory on your `PATH` (for example `%USERPROFILE%\bin` or `~/.local/bin`).
+2. To also install as an Agent Skill, clone this repository into your Agent skills directory.
 
-### Option 2: Build from Source (Requires Go 1.24+)
+### Option 2: Build from Source into `PATH` (Requires Go 1.24+)
 
 ```bash
-git clone https://github.com/AcaiHi/using-visio.git ~/.claude/skills/using-visio
-cd ~/.claude/skills/using-visio/src
-go build -ldflags "-s -w -X main.version=v1.0.0" -o ../bin/visio-cli.exe .   # omit .exe on macOS / Linux
+git clone https://github.com/AcaiHi/using-visio.git
+cd using-visio/src
+# Install into GOPATH/bin (ensure $(go env GOPATH)/bin is on your PATH)
+go build -ldflags "-s -w -X main.version=v1.0.1" -o "$(go env GOPATH)/bin/visio-cli" .   # append .exe on Windows
 
 # Optional: run full test suite and benchmarks
 go test -race -cover -v ./...
