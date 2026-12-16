@@ -46,5 +46,17 @@
       "不應載入或執行 using-visio 轉換腳本，因為使用者要從頭繪製 UML 活動圖而非轉換既有 SVG/VSD 成無邊界 Visio 檔。",
       "應將任務路由至繪圖技能（如 drawing-activity-flows），僅在後續需要把產出的 SVG 轉為可編輯 .vsd 時才銜接 using-visio。"
     ]
+  },
+  {
+    "id": "EV-05",
+    "skills": ["using-visio"],
+    "trigger": "positive",
+    "query": "examples/cjk-mixed-arrows.svg 裡面有中英混排的 Times New Roman 與 Microsoft JhengHei 字型、text-anchor=\"middle\" 多行 tspan，還有 marker-end 箭頭。以前轉完中文常變新細明體、箭頭反向且置中文字右偏，請轉成無邊界 .vsd並先檢查 SVG 淨化。",
+    "files": ["examples/cjk-mixed-arrows.svg"],
+    "expected_behavior": [
+      "可跨平台執行 visio-cli sanitize-svg examples/cjk-mixed-arrows.svg --expand-markers --json 驗證基礎三角形 marker 展開為顯式 <polygon> 且未更動原檔。",
+      "於 Windows 執行 visio-cli convert examples/cjk-mixed-arrows.svg --font-latin \"Times New Roman\" --font-asian \"Microsoft JhengHei\" --calibrate-text（或依 SVG 自動偵測 Char.AsianFont），自動映射本地化字型並校準置中文字座標。",
+      "使用 visio-cli info examples/cjk-mixed-arrows.vsd --all 驗證單前景頁、無背景頁與中英文字完整，並提醒需在 Visio/Office 目視確認字型與箭頭外觀。"
+    ]
   }
 ]

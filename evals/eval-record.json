@@ -128,5 +128,57 @@
     },
     "verdict": "ship",
     "rationale": "Completes open-source presentation, bilingual accessibility, and reproducible evaluation suite."
+  },
+  {
+    "id": "EV-06",
+    "hypothesis_id": "H6",
+    "change_type": "fix",
+    "eval_method": "regression",
+    "target": "src/internal/svgsafe/markers.go, src/internal/svgsafe/text.go, src/internal/visio/types.go, src/main.go",
+    "scenario": "Run offline visio-cli sanitize-svg --expand-markers and --check on examples/cjk-mixed-arrows.svg and examples/bidirectional-arrows.svg in a clean-context subagent without prior debugging memory.",
+    "edge_case": true,
+    "assertions": [
+      "visio-cli sanitize-svg examples/cjk-mixed-arrows.svg --check --expand-markers exits 3 and expands both <line> and cubic Bezier <path> marker-end arrowheads into exact <polygon> shapes without modifying the source file",
+      "Default visio-cli sanitize-svg preserves backwards-compatible __rev rewrite on bidirectional-arrows.svg, while --expand-markers expands both ends and normalizes auto-start-reverse without leaving unused __rev clones",
+      "ExtractSVGFonts, ResolveFontID (Microsoft JhengHei <-> 微軟正黑體), MatchSVGTexts, and AdjustPinXForWidth (formula LocPinX=Width*0.5/Width) pass go test -race across all packages"
+    ],
+    "baseline_result": {
+      "status": "fail",
+      "steps": 1,
+      "notes": "Baseline visioSafeSVG did not expand marker-end into <polygon>, did not extract CJK fonts or resolve Windows localized font names, and fitText shifted centered text when LocPinX used Width*0.5."
+    },
+    "candidate_result": {
+      "status": "pass",
+      "steps": 3,
+      "notes": "Fresh Eval subagent verified sanitize-svg --check --expand-markers (exit 3 -> expanded polygons -> exit 0 idempotent), doctor --quick --json fallback (exit 1), and all go test -race suites (main 90.3%, doctor 100.0%, svgsafe 81.6%, visio 97.6%)."
+    },
+    "verdict": "ship",
+    "rationale": "Eliminates Visio marker-end inversion and provides cross-platform font/anchor extraction with deterministic Go unit test coverage."
+  },
+  {
+    "id": "EV-07",
+    "hypothesis_id": "H7",
+    "change_type": "fix",
+    "eval_method": "baseline_vs_treatment",
+    "target": "src/internal/visio/com_windows.go, src/internal/visio/types.go, SKILL.md",
+    "scenario": "Audit --calibrate-text 2-corner anchor coordinate calibration and SKILL.md instructions via independent Fresh Eval subagent contexts.",
+    "edge_case": true,
+    "assertions": [
+      "2-corner anchor PinX values read from imported grp.Shapes are translated via AnchorToPageX (localPinX + grpPinX - grpLocPinX) into Page coordinates before ungrouping",
+      "SKILL.md clearly separates sanitize-svg --check --expand-markers from Windows COM --font-latin/--font-asian/--calibrate-text flags",
+      "Windows COM live Visio 16.0 E2E (Char.AsianFont Col 51 + --calibrate-text) remains gated on needs-windows-e2e and needs-maintainer"
+    ],
+    "baseline_result": {
+      "status": "fail",
+      "steps": 2,
+      "notes": "Initial Fresh Eval (#1) caught a coordinate-frame mismatch in openFromSVG where group-local ax1/ax2 were treated as Page X coordinates (shifting calibrated text left by grpLeft), plus minor SKILL.md flag-scope ambiguity."
+    },
+    "candidate_result": {
+      "status": "pass",
+      "steps": 2,
+      "notes": "Fresh Eval (#2) confirmed AnchorToPageX coordinate alignment in both ungrouped and --group modes, SKILL.md clarity, and passing Linux go test -race. Live Windows Visio COM run pending human Windows E2E."
+    },
+    "verdict": "iterate",
+    "rationale": "Linux tests, cross-platform SVG sanitization, and static Windows COM audit pass; PR requires Windows CI and manual Windows Visio 16.0 E2E before merging."
   }
 ]

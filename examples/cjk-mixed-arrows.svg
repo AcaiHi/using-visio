@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="420px" height="170px" viewBox="0 0 420 170">
+  <defs>
+    <marker id="flow-arrow" markerWidth="8" markerHeight="7" refX="7" refY="3.5" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0,0 L8,3.5 L0,7 Z" fill="#1e293b"/>
+    </marker>
+  </defs>
+  <rect x="20" y="34" width="130" height="58" rx="6" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.5"/>
+  <text x="85" y="59" text-anchor="middle" font-family="Times New Roman, Microsoft JhengHei, sans-serif" font-size="13" fill="#111827">
+    <tspan x="85" dy="0">手術室 |J| 排程</tspan>
+    <tspan x="85" dy="18">Input Stage (1)</tspan>
+  </text>
+
+  <line x1="150" y1="63" x2="262" y2="63" stroke="#1e293b" stroke-width="1.8" marker-end="url(#flow-arrow)"/>
+  <text x="206" y="51" text-anchor="middle" font-family="Times New Roman, Microsoft JhengHei, sans-serif" font-size="12" fill="#475569">演算法 Step A</text>
+
+  <rect x="268" y="34" width="132" height="58" rx="6" fill="#ecfdf5" stroke="#059669" stroke-width="1.5"/>
+  <text x="334" y="67" text-anchor="middle" font-family="Times New Roman, Microsoft JhengHei, sans-serif" font-size="13" fill="#111827">核心最佳化 Core</text>
+
+  <path d="M 334 92 C 334 134, 85 134, 85 98" fill="none" stroke="#1e293b" stroke-width="1.5" marker-end="url(#flow-arrow)"/>
+  <text x="210" y="148" text-anchor="middle" font-family="Times New Roman, Microsoft JhengHei, sans-serif" font-size="12" fill="#334155">回饋迭代 Feedback Loop (k = 1..N)</text>
+</svg>

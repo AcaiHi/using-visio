@@ -63,19 +63,21 @@ func printUsage(w io.Writer) {
 	fmt.Fprint(w, `visio-cli — Borderless Visio (.vsd/.vsdx) converter & cross-platform SVG sanitizer
 
 Usage:
-  visio-cli sanitize-svg <input.svg> [-o <out.svg>] [--in-place] [--check] [--json]
+  visio-cli sanitize-svg <input.svg> [-o <out.svg>] [--in-place] [--check] [--expand-markers] [--json]
   visio-cli doctor [--quick] [--json]            (alias: check-env)
-  visio-cli convert <in.svg|.vsd|.vsdx> [out.vsd|.vsdx] [--page 1] [--group] [--keep-raw-svg] [--json]
+  visio-cli convert <in.svg|.vsd|.vsdx> [out.vsd|.vsdx] [--page 1] [--group] [--keep-raw-svg] [--keep-markers] [--font-latin <name>] [--font-asian <name>] [--calibrate-text] [--json]
   visio-cli info <file.vsd|.vsdx> [--all] [--json]
   visio-cli --version
 
 Commands:
   sanitize-svg   Rewrite Visio-unsafe SVG constructs (auto-start-reverse markers,
-                 percentage root dimensions) and warn on <foreignObject>. Works on all OSes.
+                 percentage root dimensions, optional triangle marker expansion) and
+                 warn on <foreignObject>. Works on all OSes.
   doctor         Check Visio COM registration, default printer risk, desktop session,
                  and optional live Visio launch (use --quick to skip launching Visio).
   convert        Convert SVG or a foreground page of .vsd/.vsdx into a borderless .vsd/.vsdx
-                 on Windows via native Go COM (no Python required).
+                 on Windows via native Go COM (no Python required), locking CJK/Latin fonts
+                 and optionally calibrating text-anchor PinX coordinates.
   info           Read-only inspection of pages, background pages, dimensions, layers,
                  and top-level shapes in a .vsd/.vsdx file (Windows).
 `)
@@ -112,6 +114,7 @@ func runSanitizeSVG(args []string, stdout, stderr io.Writer) int {
 	outPathLong := fs.String("output", "", "write sanitized SVG to this file path")
 	inPlace := fs.Bool("in-place", false, "overwrite the input SVG file when changes are needed")
 	checkOnly := fs.Bool("check", false, "check only; exit 3 if sanitization changes are required")
+	expandMarkers := fs.Bool("expand-markers", false, "expand basic triangular <marker> arrowheads into explicit <polygon> shapes")
 	asJSON := fs.Bool("json", false, "output structured JSON report")
 
 	reordered := reorderArgs(args, map[string]bool{"o": true, "output": true})
@@ -119,7 +122,7 @@ func runSanitizeSVG(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	if fs.NArg() != 1 {
-		fmt.Fprintln(stderr, "usage: visio-cli sanitize-svg <input.svg> [-o <out.svg>] [--in-place] [--check] [--json]")
+		fmt.Fprintln(stderr, "usage: visio-cli sanitize-svg <input.svg> [-o <out.svg>] [--in-place] [--check] [--expand-markers] [--json]")
 		return 2
 	}
 	inPath := fs.Arg(0)
@@ -138,7 +141,9 @@ func runSanitizeSVG(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 
-	res := svgsafe.Sanitize(string(raw))
+	res := svgsafe.SanitizeWithOptions(string(raw), svgsafe.Options{
+		ExpandMarkers: *expandMarkers,
+	})
 
 	if *checkOnly {
 		if *asJSON {
@@ -148,7 +153,8 @@ func runSanitizeSVG(args []string, stdout, stderr io.Writer) int {
 				fmt.Fprintf(stderr, "[WARN] %s\n", w)
 			}
 			if res.Changed {
-				fmt.Fprintf(stdout, "NEEDS_SANITIZE %s (markers=%d percent_size=%v)\n", inPath, len(res.RewrittenMarkers), res.FixedPercentSize)
+				fmt.Fprintf(stdout, "NEEDS_SANITIZE %s (markers=%d expanded=%d percent_size=%v)\n",
+					inPath, len(res.RewrittenMarkers), len(res.ExpandedMarkers), res.FixedPercentSize)
 			} else {
 				fmt.Fprintf(stdout, "CLEAN %s\n", inPath)
 			}
@@ -186,8 +192,8 @@ func runSanitizeSVG(args []string, stdout, stderr io.Writer) int {
 			for _, w := range res.Warnings {
 				fmt.Fprintf(stderr, "[WARN] %s\n", w)
 			}
-			fmt.Fprintf(stdout, "sanitized=%v markers=%d percent_size=%v -> %s\n",
-				res.Changed, len(res.RewrittenMarkers), res.FixedPercentSize, target)
+			fmt.Fprintf(stdout, "sanitized=%v markers=%d expanded=%d percent_size=%v -> %s\n",
+				res.Changed, len(res.RewrittenMarkers), len(res.ExpandedMarkers), res.FixedPercentSize, target)
 		}
 		return 0
 	}
@@ -240,22 +246,30 @@ func runConvert(args []string, stdout, stderr io.Writer) int {
 	page := fs.Int("page", 1, "1-based foreground page index for .vsd/.vsdx input")
 	keepGroup := fs.Bool("group", false, "keep the top-level group produced by Visio SVG import")
 	keepRawSVG := fs.Bool("keep-raw-svg", false, "skip visioSafeSVG preprocessing before SVG import")
+	keepMarkers := fs.Bool("keep-markers", false, "keep SVG <marker> references instead of expanding basic triangle markers")
+	fontLatin := fs.String("font-latin", "", "lock Visio Char.Font (Latin font name) across shapes")
+	fontAsian := fs.String("font-asian", "", "lock Visio Char.AsianFont (CJK font name) across shapes")
+	calibrateText := fs.Bool("calibrate-text", false, "calibrate imported SVG <text> PinX/LocPinX/Para.HorzAlign via 2-corner anchors")
 	asJSON := fs.Bool("json", false, "output structured JSON report")
 
-	reordered := reorderArgs(args, map[string]bool{"page": true})
+	reordered := reorderArgs(args, map[string]bool{"page": true, "font-latin": true, "font-asian": true})
 	if err := fs.Parse(reordered); err != nil {
 		return 2
 	}
 	if fs.NArg() < 1 || fs.NArg() > 2 {
-		fmt.Fprintln(stderr, "usage: visio-cli convert <in.svg|.vsd|.vsdx> [out.vsd|.vsdx] [--page 1] [--group] [--keep-raw-svg] [--json]")
+		fmt.Fprintln(stderr, "usage: visio-cli convert <in.svg|.vsd|.vsdx> [out.vsd|.vsdx] [--page 1] [--group] [--keep-raw-svg] [--keep-markers] [--font-latin <name>] [--font-asian <name>] [--calibrate-text] [--json]")
 		return 2
 	}
 
 	opts := visio.ConvertOptions{
-		InputPath:  fs.Arg(0),
-		Page:       *page,
-		KeepGroup:  *keepGroup,
-		KeepRawSVG: *keepRawSVG,
+		InputPath:     fs.Arg(0),
+		Page:          *page,
+		KeepGroup:     *keepGroup,
+		KeepRawSVG:    *keepRawSVG,
+		KeepMarkers:   *keepMarkers,
+		FontLatin:     *fontLatin,
+		FontAsian:     *fontAsian,
+		CalibrateText: *calibrateText,
 	}
 	if fs.NArg() == 2 {
 		opts.OutputPath = fs.Arg(1)
@@ -280,8 +294,12 @@ func runConvert(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "[WARN] %s\n", w)
 	}
 	if res.SanitizedSVG {
-		fmt.Fprintf(stdout, "sanitized SVG (markers=%d percent_size=%v)\n",
-			len(res.RewrittenMarkers), res.FixedPercentSize)
+		fmt.Fprintf(stdout, "sanitized SVG (markers=%d expanded=%d percent_size=%v)\n",
+			len(res.RewrittenMarkers), len(res.ExpandedMarkers), res.FixedPercentSize)
+	}
+	if res.LockedFontLatin != "" || res.LockedFontAsian != "" || res.CalibratedTexts > 0 {
+		fmt.Fprintf(stdout, "fonts(latin=%q asian=%q) calibrated_texts=%d\n",
+			res.LockedFontLatin, res.LockedFontAsian, res.CalibratedTexts)
 	}
 	fmt.Fprintf(stdout, "shapes=%d page=%.2fx%.2f in\n", res.ShapeCount, res.PageWidthInches, res.PageHeightInches)
 	fmt.Fprintf(stdout, "-> %s\n", res.OutputPath)
