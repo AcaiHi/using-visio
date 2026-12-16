@@ -44,15 +44,16 @@
 ### 四道關鍵防線
 
 1. **純 Go `visioSafeSVG` 預處理（跨平台可用）**：
-   - 把 `<marker orient="auto-start-reverse">` 改寫成 `orient="auto"`，並自動複製一份旋轉 180 度的 `<id>__rev` 給 `marker-start`（同時支援 XML 屬性與 CSS `style`）。
-   - 把根節點百分比 `width`/`height` 依 `viewBox` 換成明確 `px` 尺寸，避免頁面暴漲。
-   - 偵測 `<foreignObject>` 並提前警告（Visio 匯入會遺失其中 HTML 文字）。
+   - `convert` 預設將基礎三角形 `<marker>`（`line`/`polyline`/`polygon`/`path`，支援 `markerUnits`、`viewBox` 與 `context-stroke`）展開為顯式 `<polygon>` 箭頭（亦可使用 `--keep-markers` 停用，或於 `sanitize-svg --expand-markers` 離線單獨執行），根治 Visio 匯入時誤套 `BeginArrow` 或反轉箭頭方向的問題。
+   - 把剩餘 `<marker orient="auto-start-reverse">` 改寫成 `orient="auto"`，並複製旋轉 180 度的 `<id>__rev` 給 `marker-start`（支援 XML 屬性與 CSS `style`）。
+   - 把根節點百分比 `width`/`height` 依 `viewBox` 換成明確 `px` 尺寸，避免頁面暴漲；偵測 `<foreignObject>` 並提前警告。
 2. **兩階段安全刪頁（只留目標前景頁）**：
    - `--page` 嚴格只計前景頁，自動略過穿插其中的背景頁。
    - 先遍歷全檔解除所有頁面的 `BackPage` 關聯，再「先刪其餘前景頁、最後才刪背景頁」，根治多頁檔案中 Visio 因殘餘參照拒絕刪除背景頁的隱藏坑。
-3. **純文字框精準緊縮 + 零頁邊**：
-   - 以唯一隨機名稱的暫時 User 列（`tw_tmp_<8hex>`，避免撞名）量測 `TEXTWIDTH(TheText) * 1.03`，依左／中／右對齊固定錨點重設寬度；SVG 匯入單行不誤折，既有 Visio 檔中刻意折行的段落則完整保留。
-   - 四邊頁面邊界設為 `0 in` 後呼叫 `ResizeToFitContents()`，輸出標準 OLE 複合檔 `.vsd`（檔頭 `D0 CF 11 E0`）。
+3. **中英字型鎖定、文字框緊縮與 `PinX` 校準 + 零頁邊**：
+   - 支援 `--font-latin` 與 `--font-asian`（SVG 來源亦可依 `font-family` 自動偵測 CJK 字型），在文字框量測前遞迴鎖定 `visSectionCharacter` 全列 `Char.Font` 與 `Char.AsianFont`（Col 51，並內建英文與繁簡中本地化字型別名對映），防止中文字退回新細明體（`PMingLiU`）。
+   - 選配 `--calibrate-text` 透過暫存雙角極微定錨框與單調文字比對，依原 SVG `text-anchor` 校準 `LocPinX`、`Para.HorzAlign` 與 `PinX`（校準完立即刪除暫存定錨框）。
+   - 以唯一隨機名稱暫時 User 列（`tw_tmp_<8hex>`）量測 `TEXTWIDTH(TheText) * 1.03` 並於寫入 `Width` 後重讀 `LocPinX`，相容 `Width*0.5` / `Width` 公式錨點；四邊頁邊歸零並呼叫 `ResizeToFitContents()`，輸出標準 OLE `.vsd`（`D0 CF 11 E0`）。
 4. **Win32 預檢與零殘留收尾**：
    - `doctor` 透過原生 `winspool.drv`（`GetDefaultPrinterW` + `GetPrinterW` Level 2）在毫秒內抓出 `WSD-*`、`IP_*`、UNC 或離線預設印表機，並以 `GetUserObjectInformationW` 偵測是否處於非互動隔離桌面。
    - COM 呼叫鎖定 STA OS 執行緒，結束時設 `doc.Saved = true` 關閉檔案並透過 Win32 Toolhelp32 PID 差分**只清理本次新啟動且殘留的 `VISIO.EXE`**，絕不誤殺你原本開著的 Visio 視窗。
@@ -97,11 +98,13 @@ visio-cli doctor --quick --json
 
 # 2. 離線 SVG 淨化（Linux / macOS / Windows 皆可用）
 visio-cli sanitize-svg examples/bidirectional-arrows.svg -o safe.svg
+visio-cli sanitize-svg examples/cjk-mixed-arrows.svg --expand-markers -o expanded.svg
 visio-cli sanitize-svg examples/bidirectional-arrows.svg --check   # 需改寫回傳 exit 3
 visio-cli sanitize-svg diagram.svg --in-place
 
 # 3. 轉成無邊界 .vsd（Windows + Microsoft Visio）
 visio-cli convert examples/bidirectional-arrows.svg
+visio-cli convert examples/cjk-mixed-arrows.svg --font-latin "Times New Roman" --font-asian "Microsoft JhengHei" --calibrate-text
 visio-cli convert examples/multi-page-architecture.vsd out.vsd --page 2
 visio-cli convert examples/oversized-bg-flow.vsdx --json           # 預設輸出 *-tight.vsd
 
@@ -145,10 +148,10 @@ using-visio/
 ├── src/                       Go 核心 CLI 原始碼、跨平台單元測試與微基準測試
 │   ├── main.go / main_test.go
 │   └── internal/
-│       ├── svgsafe/           純 Go visioSafeSVG 淨化引擎與 benchmarks
+│       ├── svgsafe/           純 Go visioSafeSVG 淨化／展開／文字擷取引擎與 benchmarks
 │       ├── doctor/            Win32 COM / 印表機 / 桌面預檢與非 Windows 優雅降級
-│       └── visio/             純 Go 頁選與字框演算法 + Windows go-ole COM 與 PID 差分清理
-├── examples/                  5 份實體公開測資（SVG + VSD + VSDX）
+│       └── visio/             純 Go 頁選、字型別名與字框校準演算法 + Windows go-ole COM
+├── examples/                  6 份實體公開測資（SVG + VSD + VSDX）
 ├── evals/                     可重跑回歸測項（evals.json）與實測留存（eval-record.json）
 ├── reference/com-notes.md     Visio COM、SVG 相容性與兩階段刪頁維護筆記
 ├── scripts/                   已硬化之舊版 Python COM 備援腳本

@@ -143,6 +143,21 @@ func TestCLISanitizeSVGModes(t *testing.T) {
 	if code := run([]string{"sanitize-svg"}, &out, &errBuf); code != 2 {
 		t.Fatalf("missing arg expected code 2, got %d", code)
 	}
+
+	// 8. --expand-markers
+	markerSVG := filepath.Join(dir, "markers.svg")
+	markerContent := `<svg xmlns="http://www.w3.org/2000/svg" width="200px" height="80px" viewBox="0 0 200 80"><defs><marker id="ar" markerWidth="8" markerHeight="7" refX="7" refY="3.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0 L8,3.5 L0,7 Z" fill="#1E293B"/></marker></defs><line x1="10" y1="40" x2="100" y2="40" stroke="#1E293B" marker-end="url(#ar)"/></svg>`
+	if err := os.WriteFile(markerSVG, []byte(markerContent), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	errBuf.Reset()
+	if code := run([]string{"sanitize-svg", markerSVG, "--expand-markers", "--json"}, &out, &errBuf); code != 0 {
+		t.Fatalf("--expand-markers --json: code=%d err=%q", code, errBuf.String())
+	}
+	if !strings.Contains(out.String(), `"expanded_markers"`) || !strings.Contains(out.String(), `<polygon`) {
+		t.Fatalf("expected expanded polygon in --expand-markers output: %s", out.String())
+	}
 }
 
 func TestCLIDoctorQuickAndErrors(t *testing.T) {
@@ -189,7 +204,7 @@ func TestCLIConvertAndInfoFormatting(t *testing.T) {
 		inspectFn = origInspect
 	})
 
-	// Test convert text output, JSON output, explicit output arg, warnings, and errors.
+	// Test convert text output, JSON output, explicit output arg, new flags, warnings, and errors.
 	var capturedOpts visio.ConvertOptions
 	convertFn = func(opts visio.ConvertOptions) (*visio.ConvertResult, error) {
 		capturedOpts = opts
@@ -201,20 +216,32 @@ func TestCLIConvertAndInfoFormatting(t *testing.T) {
 			PageHeightInches: 1.80,
 			SanitizedSVG:     true,
 			RewrittenMarkers: []string{"bi-arrow"},
+			ExpandedMarkers:  []string{"flow-arrow"},
 			FixedPercentSize: true,
+			LockedFontLatin:  opts.FontLatin,
+			LockedFontAsian:  opts.FontAsian,
+			CalibratedTexts:  3,
 			Warnings:         []string{"sample warning"},
 		}, nil
 	}
 
 	var out, errBuf bytes.Buffer
-	code := run([]string{"convert", "in.svg", "out.vsd", "--page", "2", "--group"}, &out, &errBuf)
+	code := run([]string{
+		"convert", "in.svg", "out.vsd",
+		"--page", "2", "--group", "--keep-markers",
+		"--font-latin", "Times New Roman",
+		"--font-asian", "Microsoft JhengHei",
+		"--calibrate-text",
+	}, &out, &errBuf)
 	if code != 0 {
 		t.Fatalf("convert text: code=%d err=%q", code, errBuf.String())
 	}
-	if capturedOpts.Page != 2 || !capturedOpts.KeepGroup || capturedOpts.OutputPath != "out.vsd" {
+	if capturedOpts.Page != 2 || !capturedOpts.KeepGroup || !capturedOpts.KeepMarkers ||
+		capturedOpts.FontLatin != "Times New Roman" || capturedOpts.FontAsian != "Microsoft JhengHei" ||
+		!capturedOpts.CalibrateText || capturedOpts.OutputPath != "out.vsd" {
 		t.Fatalf("unexpected ConvertOptions: %+v", capturedOpts)
 	}
-	if !strings.Contains(out.String(), "sanitized SVG") || !strings.Contains(out.String(), "shapes=7") {
+	if !strings.Contains(out.String(), "sanitized SVG") || !strings.Contains(out.String(), "shapes=7") || !strings.Contains(out.String(), "calibrated_texts=3") {
 		t.Fatalf("unexpected convert stdout: %q", out.String())
 	}
 	if !strings.Contains(errBuf.String(), "[WARN] sample warning") {

@@ -44,15 +44,16 @@ The tool stays focused on a single job: **sanitizing, converting, and inspecting
 ### Four Core Safeguards
 
 1. **Pure-Go `visioSafeSVG` Preprocessor (Cross-Platform)**:
-   - Rewrites `<marker orient="auto-start-reverse">` into `orient="auto"` plus a 180-degree rotated `<id>__rev` clone for `marker-start` references (supporting both XML attributes and inline CSS `style`).
-   - Replaces percentage root `width`/`height` with explicit `px` dimensions parsed from `viewBox`.
-   - Emits an early warning when `<foreignObject>` is detected (Visio drops HTML foreignObject text during import).
+   - By default in `convert` (disable with `--keep-markers`, or run offline via `sanitize-svg --expand-markers`), expands basic triangular `<marker>` arrowheads on `<line>`, `<polyline>`, `<polygon>`, and `<path>` elements into explicit `<polygon>` shapes so Visio never flips or attaches `marker-end` onto `BeginArrow` (with full `markerUnits`, `viewBox`, `context-stroke`, and tangent support).
+   - Rewrites any remaining `<marker orient="auto-start-reverse">` into `orient="auto"` plus a 180-degree rotated `<id>__rev` clone for `marker-start` references.
+   - Replaces percentage root `width`/`height` with explicit `px` dimensions from `viewBox`, and warns on `<foreignObject>`.
 2. **Two-Phase Foreground-Only Page Deletion**:
    - `--page` counts foreground pages only, skipping interleaved background pages.
    - Detaches `BackPage = ""` on every page first, then deletes non-target foreground pages before background pages—preventing Visio from silently refusing to delete a background page still referenced by another un-deleted page.
-3. **Tight Pure-Text Box Fitting & Zero Margins**:
-   - Measures single-line text width via a uniquely named temporary User row (`tw_tmp_<8hex>` to prevent name collisions) using `TEXTWIDTH(TheText) * 1.03`, preserving left/center/right alignment anchors; preserves intentionally wrapped paragraphs in existing VSD inputs.
-   - Sets all four `Page*Margin` cells to `0 in` and calls `ResizeToFitContents()`, saving a clean OLE `.vsd` (`D0 CF 11 E0`).
+3. **Font Locking, Tight Text Box Fitting, `PinX` Calibration & Zero Margins**:
+   - Supports `--font-latin` and `--font-asian` (or auto-detects CJK fonts from SVG `font-family`), recursively locking both `Char.Font` and `Char.AsianFont` (Col 51, with English <-> localized CJK Windows font alias resolution) across all shapes before measuring text width so CJK glyphs never fall back to `PMingLiU`.
+   - Opt-in `--calibrate-text` injects temporary 2-corner anchor rects, aligns `LocPinX`, `Para.HorzAlign`, and `PinX` by matching SVG `<text text-anchor>` coordinates, and deletes the temporary anchors before resizing.
+   - Measures single-line text width via a unique temporary User row (`tw_tmp_<8hex>`) using `TEXTWIDTH(TheText) * 1.03` and re-reads `LocPinX` after updating `Width` so formula-driven anchors (`Width*0.5` / `Width`) never shift; sets all four `Page*Margin` cells to `0 in` and calls `ResizeToFitContents()`, saving a clean OLE `.vsd` (`D0 CF 11 E0`).
 4. **Win32 Preflight & Zero-Leak Process Cleanup**:
    - `doctor` queries `winspool.drv` (`GetDefaultPrinterW` + `GetPrinterW` Level 2) in milliseconds to catch `WSD-*`, `IP_*`, UNC, and offline default printers, and inspects the active desktop name via `GetUserObjectInformationW` to flag non-interactive / isolated desktops.
    - Locks the COM STA thread, sets `doc.Saved = true` before closing, and uses Win32 Toolhelp32 PID diffing to terminate **only newly leaked `VISIO.EXE` instances spawned by this invocation**, never touching your open Visio windows.
@@ -97,11 +98,13 @@ visio-cli doctor --quick --json
 
 # 2. Offline SVG sanitization (works on Linux, macOS, and Windows)
 visio-cli sanitize-svg examples/bidirectional-arrows.svg -o safe.svg
+visio-cli sanitize-svg examples/cjk-mixed-arrows.svg --expand-markers -o expanded.svg
 visio-cli sanitize-svg examples/bidirectional-arrows.svg --check   # exits 3 if rewrite needed
 visio-cli sanitize-svg diagram.svg --in-place
 
 # 3. Convert to borderless .vsd (Windows + Microsoft Visio)
 visio-cli convert examples/bidirectional-arrows.svg
+visio-cli convert examples/cjk-mixed-arrows.svg --font-latin "Times New Roman" --font-asian "Microsoft JhengHei" --calibrate-text
 visio-cli convert examples/multi-page-architecture.vsd out.vsd --page 2
 visio-cli convert examples/oversized-bg-flow.vsdx --json           # defaults to *-tight.vsd
 
@@ -145,10 +148,10 @@ using-visio/
 ├── src/                       Go core CLI source, cross-platform tests, and benchmarks
 │   ├── main.go / main_test.go
 │   └── internal/
-│       ├── svgsafe/           Pure-Go visioSafeSVG sanitizer & benchmarks
+│       ├── svgsafe/           Pure-Go visioSafeSVG sanitizer, marker expander, text extractor & benchmarks
 │       ├── doctor/            Win32 COM / printer / desktop preflight & non-Windows graceful fallback
-│       └── visio/             Pure-Go page/text algorithms + Windows go-ole COM & PID diff cleanup
-├── examples/                  5 reproducible public fixtures (SVG + VSD + VSDX)
+│       └── visio/             Pure-Go page/font/calibration algorithms + Windows go-ole COM & PID cleanup
+├── examples/                  6 reproducible public fixtures (SVG + VSD + VSDX)
 ├── evals/                     Reproducible eval suite (evals.json) & verification record (eval-record.json)
 ├── reference/com-notes.md     Visio COM, SVG compatibility, and two-phase page deletion notes
 ├── scripts/                   Hardened legacy Python COM fallback scripts

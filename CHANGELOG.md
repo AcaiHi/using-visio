@@ -4,6 +4,19 @@
 
 ---
 
+## [Unreleased]
+
+### Added
+- **基礎三角形 `<marker>` 展開為顯式 `<polygon>`（#13）**：於 `internal/svgsafe/markers.go` 新增純 Go 展開引擎，支援 `<line>`、`<polyline>`、`<polygon>` 與 `<path>`（含 `C`/`S`/`Q`/`T`/`A` 切線計算、`markerUnits`、`viewBox`、`orient` 與 `context-stroke`）。`visio-cli convert` 預設啟用（可透過 `--keep-markers` 停用）；`visio-cli sanitize-svg` 可加 `--expand-markers` 離線單獨執行。
+- **`Char.Font` / `Char.AsianFont` 鎖定與中英字型別名解析（#13）**：於 `visio-cli convert` 新增 `--font-latin` 與 `--font-asian` 旗標（SVG 來源未指定 `--font-asian` 時亦自動從 `font-family` 擷取第一個 CJK 字型），內建 `ResolveFontID` 雙向別名表（如 `Microsoft JhengHei` ↔ `微軟正黑體`）並於字寬量測前寫入 `visSectionCharacter` 全列。
+- **選配 `--calibrate-text` 雙角定錨框 `PinX` 校準（#13）**：於 `internal/svgsafe/text.go` 與 `internal/visio/com_windows.go` 實作雙角極微矩形定錨、`MatchSVGTexts` 單調內容比對，並修正置中／靠右 `LocPinX`、`Para.HorzAlign` 與 `PinX`（校準後即刪除暫存定錨框）。
+- **新增公開回歸測資 `examples/cjk-mixed-arrows.svg`**：涵蓋中英混排字型、`marker-end` 箭頭與 `text-anchor="middle"` 多行 `<tspan>`。
+
+### Fixed
+- **修復 `fitText` 在公式化 `LocPinX`（`Width*0.5` / `Width`）下的置中位移**：於修改 `Width` 後重讀 `newLocPinX` 並經 `AdjustPinXForWidth` 重算 `PinX`，確保文字框拓寬時對齊錨點零位移。
+
+---
+
 ## [1.0.1] - 2026-12-14
 
 ### Changed

@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"time"
 	"unsafe"
@@ -21,9 +22,17 @@ import (
 )
 
 const (
-	visOpenCopy    = 1
-	visOpenRO      = 2
-	visSectionUser = 242
+	visOpenCopy           = 1
+	visOpenRO             = 2
+	visSectionCharacter   = 3
+	visSectionParagraph   = 4
+	visSectionUser        = 242
+	visCharacterFont      = 0
+	visCharacterAsianFont = 51
+	visHorzAlignCol       = 6
+	visTypeGroup          = 2
+	visObjTypeShape       = 4
+	visObjTypePage        = 14
 )
 
 var pageMargins = []string{
@@ -98,20 +107,56 @@ func Convert(opts ConvertOptions) (*ConvertResult, error) {
 
 	importPath := srcAbs
 	var tmpSVG string
-	if inExt == ".svg" && !opts.KeepRawSVG {
+	var svgAnchors []svgsafe.TextAnchor
+	var calibVX0, calibVW float64
+	var hasCalibAnchors bool
+	var autoAsian string
+
+	if inExt == ".svg" {
 		raw, err := os.ReadFile(srcAbs)
 		if err != nil {
 			return nil, fmt.Errorf("read SVG: %w", err)
 		}
-		san := svgsafe.Sanitize(string(raw))
-		res.Warnings = append(res.Warnings, san.Warnings...)
-		if san.Changed {
+		rawStr := string(raw)
+		_, autoAsian = svgsafe.ExtractSVGFonts(rawStr)
+		svgText := rawStr
+
+		if !opts.KeepRawSVG {
+			san := svgsafe.SanitizeWithOptions(rawStr, svgsafe.Options{
+				ExpandMarkers: !opts.KeepMarkers,
+			})
+			res.Warnings = append(res.Warnings, san.Warnings...)
+			if san.Changed {
+				svgText = san.SVG
+				res.SanitizedSVG = true
+				res.RewrittenMarkers = san.RewrittenMarkers
+				res.ExpandedMarkers = san.ExpandedMarkers
+				res.FixedPercentSize = san.FixedPercentSize
+			}
+		}
+
+		if opts.CalibrateText {
+			vx0, vy0, vw, vh, ok, anchors := svgsafe.ExtractSVGTextAnchors(svgText)
+			if !ok {
+				res.Warnings = append(res.Warnings, "calibrate-text skipped: SVG requires a valid viewBox")
+			} else if len(anchors) > 0 {
+				if injected, injOK := svgsafe.InjectCalibrationAnchors(svgText, vx0, vy0, vw, vh); injOK {
+					svgText = injected
+					svgAnchors = anchors
+					calibVX0 = vx0
+					calibVW = vw
+					hasCalibAnchors = true
+				}
+			}
+		}
+
+		if svgText != rawStr {
 			f, err := os.CreateTemp("", "visio-safe-*.svg")
 			if err != nil {
 				return nil, fmt.Errorf("create temp sanitized SVG: %w", err)
 			}
 			tmpSVG = f.Name()
-			if _, err := f.WriteString(san.SVG); err != nil {
+			if _, err := f.WriteString(svgText); err != nil {
 				_ = f.Close()
 				_ = os.Remove(tmpSVG)
 				return nil, fmt.Errorf("write temp sanitized SVG: %w", err)
@@ -119,9 +164,6 @@ func Convert(opts ConvertOptions) (*ConvertResult, error) {
 			_ = f.Close()
 			defer os.Remove(tmpSVG)
 			importPath = tmpSVG
-			res.SanitizedSVG = true
-			res.RewrittenMarkers = san.RewrittenMarkers
-			res.FixedPercentSize = san.FixedPercentSize
 		}
 	}
 
@@ -148,8 +190,10 @@ func Convert(opts ConvertOptions) (*ConvertResult, error) {
 	_, _ = oleutil.PutProperty(vis, "AlertResponse", 7)
 
 	var doc, pg *ole.IDispatch
+	var ax1, ax2 float64
+	var gotScale bool
 	if inExt == ".svg" {
-		doc, pg, err = openFromSVG(vis, importPath, opts.KeepGroup)
+		doc, pg, ax1, ax2, gotScale, err = openFromSVG(vis, importPath, opts.KeepGroup, hasCalibAnchors, opts.CalibrateText)
 	} else {
 		doc, pg, err = openFromVSD(vis, srcAbs, opts.Page)
 	}
@@ -167,7 +211,25 @@ func Convert(opts ConvertOptions) (*ConvertResult, error) {
 		}
 	}()
 
-	// Fit pure-text shapes on the kept page.
+	// Lock Char.Font / Char.AsianFont before TEXTWIDTH measurement and PinX calibration.
+	wantLatin := strings.TrimSpace(opts.FontLatin)
+	wantAsian := strings.TrimSpace(opts.FontAsian)
+	if wantAsian == "" && inExt == ".svg" {
+		wantAsian = autoAsian
+	}
+	if wantLatin != "" || wantAsian != "" {
+		applyFonts(doc, pg, wantLatin, wantAsian, strings.TrimSpace(opts.FontLatin) != "", strings.TrimSpace(opts.FontAsian) != "", res)
+	}
+
+	if opts.CalibrateText && hasCalibAnchors && inExt == ".svg" {
+		if !gotScale {
+			res.Warnings = append(res.Warnings, "calibrate-text skipped: failed to read calibration anchors from Visio import")
+		} else {
+			calibratePageTexts(pg, svgAnchors, ax1, ax2, calibVX0, calibVW, res)
+		}
+	}
+
+	// Fit pure-text shapes on the kept page using locked font metrics.
 	if shapesV, err := oleutil.GetProperty(pg, "Shapes"); err == nil {
 		shapes := shapesV.ToIDispatch()
 		if shapes != nil {
@@ -343,17 +405,17 @@ func Inspect(path string, showAll bool) (*DocInfo, error) {
 	return info, nil
 }
 
-func openFromSVG(vis *ole.IDispatch, svgPath string, keepGroup bool) (*ole.IDispatch, *ole.IDispatch, error) {
+func openFromSVG(vis *ole.IDispatch, svgPath string, keepGroup, hasCalibAnchors, calibrateText bool) (*ole.IDispatch, *ole.IDispatch, float64, float64, bool, error) {
 	docsV, err := oleutil.GetProperty(vis, "Documents")
 	if err != nil {
-		return nil, nil, fmt.Errorf("get Documents: %w", err)
+		return nil, nil, 0, 0, false, fmt.Errorf("get Documents: %w", err)
 	}
 	defer docsV.Clear()
 	docs := docsV.ToIDispatch()
 
 	docV, err := oleutil.CallMethod(docs, "Add", "")
 	if err != nil {
-		return nil, nil, fmt.Errorf("Documents.Add: %w", err)
+		return nil, nil, 0, 0, false, fmt.Errorf("Documents.Add: %w", err)
 	}
 	doc := docV.ToIDispatch()
 	doc.AddRef()
@@ -362,13 +424,13 @@ func openFromSVG(vis *ole.IDispatch, svgPath string, keepGroup bool) (*ole.IDisp
 	pagesV, err := oleutil.GetProperty(doc, "Pages")
 	if err != nil {
 		closeDocQuietly(doc)
-		return nil, nil, fmt.Errorf("get Pages: %w", err)
+		return nil, nil, 0, 0, false, fmt.Errorf("get Pages: %w", err)
 	}
 	defer pagesV.Clear()
 	pgV, err := oleutil.GetProperty(pagesV.ToIDispatch(), "Item", 1)
 	if err != nil {
 		closeDocQuietly(doc)
-		return nil, nil, fmt.Errorf("Pages.Item(1): %w", err)
+		return nil, nil, 0, 0, false, fmt.Errorf("Pages.Item(1): %w", err)
 	}
 	pg := pgV.ToIDispatch()
 	pg.AddRef()
@@ -378,20 +440,366 @@ func openFromSVG(vis *ole.IDispatch, svgPath string, keepGroup bool) (*ole.IDisp
 	if err != nil {
 		pg.Release()
 		closeDocQuietly(doc)
-		return nil, nil, fmt.Errorf("Visio Import(%s) failed (%w); verify valid UTF-8 SVG and check default printer is not an offline network printer", svgPath, err)
+		return nil, nil, 0, 0, false, fmt.Errorf("Visio Import(%s) failed (%w); verify valid UTF-8 SVG and check default printer is not an offline network printer", svgPath, err)
 	}
 	defer grpV.Clear()
-	if !keepGroup {
-		if grp := grpV.ToIDispatch(); grp != nil {
-			if subV, err := oleutil.GetProperty(grp, "Shapes"); err == nil {
-				if sub := subV.ToIDispatch(); sub != nil && mustIntProp(sub, "Count") > 0 {
+
+	var ax1, ax2 float64
+	var gotScale bool
+
+	if grp := grpV.ToIDispatch(); grp != nil {
+		if subV, err := oleutil.GetProperty(grp, "Shapes"); err == nil {
+			if sub := subV.ToIDispatch(); sub != nil {
+				cnt := int(mustIntProp(sub, "Count"))
+				if hasCalibAnchors && cnt >= 2 {
+					grpPinX := getCellResultIU(grp, "PinX")
+					grpLocPinX := getCellResultIU(grp, "LocPinX")
+					ax1, ax2, gotScale = readAndDeleteCalibrationAnchors(sub, cnt, grpPinX, grpLocPinX)
+					cnt = int(mustIntProp(sub, "Count"))
+					if cnt == 0 {
+						_, _ = oleutil.CallMethod(grp, "Delete")
+					}
+				}
+				if !keepGroup && cnt > 0 {
 					_, _ = oleutil.CallMethod(grp, "Ungroup")
+				}
+			}
+			subV.Clear()
+		}
+	}
+
+	if calibrateText && !keepGroup {
+		ungroupTextGroups(pg)
+	}
+
+	return doc, pg, ax1, ax2, gotScale, nil
+}
+
+func readAndDeleteCalibrationAnchors(shapes *ole.IDispatch, count int, grpPinX, grpLocPinX float64) (ax1, ax2 float64, ok bool) {
+	if count < 2 {
+		return 0, 0, false
+	}
+	sh1V, err1 := oleutil.GetProperty(shapes, "Item", count-1)
+	sh2V, err2 := oleutil.GetProperty(shapes, "Item", count)
+	if err1 == nil && err2 == nil {
+		sh1 := sh1V.ToIDispatch()
+		sh2 := sh2V.ToIDispatch()
+		if sh1 != nil && sh2 != nil {
+			// Child shapes inside the imported SVG group report group-local PinX;
+			// translate to Page X before ungrouping so calibratePageTexts matches Page/group coordinates.
+			ax1 = AnchorToPageX(getCellResultIU(sh1, "PinX"), grpPinX, grpLocPinX)
+			ax2 = AnchorToPageX(getCellResultIU(sh2, "PinX"), grpPinX, grpLocPinX)
+			ok = ax2 > ax1
+		}
+		if sh2 != nil {
+			_, _ = oleutil.CallMethod(sh2, "Delete")
+		}
+		if sh1 != nil {
+			_, _ = oleutil.CallMethod(sh1, "Delete")
+		}
+	}
+	if err1 == nil {
+		sh1V.Clear()
+	}
+	if err2 == nil {
+		sh2V.Clear()
+	}
+	return ax1, ax2, ok
+}
+
+func ungroupTextGroups(pg *ole.IDispatch) {
+	for iter := 0; iter < 500; iter++ {
+		shapesV, err := oleutil.GetProperty(pg, "Shapes")
+		if err != nil {
+			return
+		}
+		shapes := shapesV.ToIDispatch()
+		if shapes == nil {
+			shapesV.Clear()
+			return
+		}
+		cnt := int(mustIntProp(shapes, "Count"))
+		ungrouped := false
+		for idx := cnt; idx >= 1; idx-- {
+			shV, err := oleutil.GetProperty(shapes, "Item", idx)
+			if err != nil {
+				continue
+			}
+			sh := shV.ToIDispatch()
+			if sh != nil && mustIntProp(sh, "Type") == visTypeGroup && shapeContainsText(sh) {
+				_, _ = oleutil.CallMethod(sh, "Ungroup")
+				ungrouped = true
+				shV.Clear()
+				break
+			}
+			shV.Clear()
+		}
+		shapesV.Clear()
+		if !ungrouped {
+			return
+		}
+	}
+}
+
+func shapeContainsText(sh *ole.IDispatch) bool {
+	if strings.TrimSpace(mustStringProp(sh, "Text")) != "" {
+		return true
+	}
+	subV, err := oleutil.GetProperty(sh, "Shapes")
+	if err != nil {
+		return false
+	}
+	defer subV.Clear()
+	sub := subV.ToIDispatch()
+	if sub == nil {
+		return false
+	}
+	cnt := int(mustIntProp(sub, "Count"))
+	for i := 1; i <= cnt; i++ {
+		itemV, err := oleutil.GetProperty(sub, "Item", i)
+		if err != nil {
+			continue
+		}
+		item := itemV.ToIDispatch()
+		has := item != nil && shapeContainsText(item)
+		itemV.Clear()
+		if has {
+			return true
+		}
+	}
+	return false
+}
+
+func readDocFontMap(doc *ole.IDispatch) map[string]int32 {
+	out := make(map[string]int32)
+	fontsV, err := oleutil.GetProperty(doc, "Fonts")
+	if err != nil {
+		return out
+	}
+	defer fontsV.Clear()
+	fonts := fontsV.ToIDispatch()
+	if fonts == nil {
+		return out
+	}
+	cnt := int(mustIntProp(fonts, "Count"))
+	for i := 1; i <= cnt; i++ {
+		fV, err := oleutil.GetProperty(fonts, "Item", i)
+		if err != nil {
+			continue
+		}
+		if f := fV.ToIDispatch(); f != nil {
+			name := strings.TrimSpace(mustStringProp(f, "Name"))
+			id := int32(mustIntProp(f, "ID"))
+			if name != "" {
+				out[name] = id
+			}
+		}
+		fV.Clear()
+	}
+	return out
+}
+
+func applyFonts(doc, pg *ole.IDispatch, wantLatin, wantAsian string, explicitLatin, explicitAsian bool, res *ConvertResult) {
+	fontMap := readDocFontMap(doc)
+	if len(fontMap) == 0 {
+		return
+	}
+
+	var latinID, asianID int32
+	var okLatin, okAsian bool
+	var matchedLatin, matchedAsian string
+
+	if wantLatin != "" {
+		matchedLatin, latinID, okLatin = ResolveFontID(fontMap, wantLatin)
+		if !okLatin && explicitLatin {
+			res.Warnings = append(res.Warnings, fmt.Sprintf("requested Latin font %q not found in Visio document fonts", wantLatin))
+		}
+	}
+	if wantAsian != "" {
+		matchedAsian, asianID, okAsian = ResolveFontID(fontMap, wantAsian)
+		if !okAsian && explicitAsian {
+			res.Warnings = append(res.Warnings, fmt.Sprintf("requested Asian font %q not found in Visio document fonts", wantAsian))
+		}
+	}
+	if !okLatin && !okAsian {
+		return
+	}
+
+	shapesV, err := oleutil.GetProperty(pg, "Shapes")
+	if err != nil {
+		return
+	}
+	defer shapesV.Clear()
+	if shapes := shapesV.ToIDispatch(); shapes != nil {
+		lockFontsRecursive(shapes, latinID, okLatin, asianID, okAsian)
+	}
+	if okLatin {
+		res.LockedFontLatin = matchedLatin
+	}
+	if okAsian {
+		res.LockedFontAsian = matchedAsian
+	}
+}
+
+func lockFontsRecursive(shapes *ole.IDispatch, latinID int32, setLatin bool, asianID int32, setAsian bool) {
+	cnt := int(mustIntProp(shapes, "Count"))
+	latinFormula := strconv.Itoa(int(latinID))
+	asianFormula := strconv.Itoa(int(asianID))
+
+	for i := 1; i <= cnt; i++ {
+		shV, err := oleutil.GetProperty(shapes, "Item", i)
+		if err != nil {
+			continue
+		}
+		if sh := shV.ToIDispatch(); sh != nil {
+			if rows := mustSectionRowCount(sh, visSectionCharacter); rows > 0 {
+				fCol := cellColumnOrDefault(sh, "Char.Font", visCharacterFont)
+				afCol := cellColumnOrDefault(sh, "Char.AsianFont", visCharacterAsianFont)
+				for r := 0; r < rows; r++ {
+					if setLatin {
+						_ = setCellSRCFormulaForce(sh, visSectionCharacter, r, fCol, latinFormula)
+					}
+					if setAsian {
+						_ = setCellSRCFormulaForce(sh, visSectionCharacter, r, afCol, asianFormula)
+					}
+				}
+			}
+			if subV, err := oleutil.GetProperty(sh, "Shapes"); err == nil {
+				if sub := subV.ToIDispatch(); sub != nil && mustIntProp(sub, "Count") > 0 {
+					lockFontsRecursive(sub, latinID, setLatin, asianID, setAsian)
 				}
 				subV.Clear()
 			}
 		}
+		shV.Clear()
 	}
-	return doc, pg, nil
+}
+
+func calibratePageTexts(pg *ole.IDispatch, svgAnchors []svgsafe.TextAnchor, ax1, ax2, vx0, vw float64, res *ConvertResult) {
+	aScale, bOff, ok := ComputeCalibrationScale(ax1, ax2, vx0, vw)
+	if !ok {
+		res.Warnings = append(res.Warnings, "calibrate-text skipped: invalid Visio anchor bounds")
+		return
+	}
+
+	shapesV, err := oleutil.GetProperty(pg, "Shapes")
+	if err != nil {
+		return
+	}
+	defer shapesV.Clear()
+	shapes := shapesV.ToIDispatch()
+	if shapes == nil {
+		return
+	}
+
+	var visTextShapes []*ole.IDispatch
+	var visTextStrings []string
+	defer func() {
+		for _, sh := range visTextShapes {
+			sh.Release()
+		}
+	}()
+	collectLeafTextShapes(shapes, &visTextShapes, &visTextStrings)
+
+	matched, exact := MatchSVGTexts(visTextStrings, svgAnchors)
+	if !exact {
+		res.Warnings = append(res.Warnings, fmt.Sprintf("calibrate-text partial match: %d Visio text shape(s) vs %d SVG <text> element(s)", len(visTextStrings), len(svgAnchors)))
+	}
+
+	for vi, si := range matched {
+		if si < 0 || si >= len(svgAnchors) {
+			continue
+		}
+		anc := svgAnchors[si]
+		if anc.Skip || !anc.HasX {
+			continue
+		}
+		vsh := visTextShapes[vi]
+		parentLeft, okParent := ancestorGroupLeft(vsh)
+		if !okParent {
+			continue
+		}
+		targetLocalX := (aScale*anc.X + bOff) - parentLeft
+		locFormula, alignFormula := AnchorCells(anc.Anchor)
+
+		_ = setCellFormulaForce(vsh, "LocPinX", locFormula)
+		if pRows := mustSectionRowCount(vsh, visSectionParagraph); pRows > 0 {
+			alignCol := cellColumnOrDefault(vsh, "Para.HorzAlign", visHorzAlignCol)
+			for r := 0; r < pRows; r++ {
+				_ = setCellSRCFormulaForce(vsh, visSectionParagraph, r, alignCol, alignFormula)
+			}
+		}
+		if err := setCellFormulaForce(vsh, "PinX", fmt.Sprintf("%.5f in", targetLocalX)); err == nil {
+			res.CalibratedTexts++
+		}
+	}
+}
+
+func collectLeafTextShapes(shapes *ole.IDispatch, outShapes *[]*ole.IDispatch, outTexts *[]string) {
+	cnt := int(mustIntProp(shapes, "Count"))
+	for i := 1; i <= cnt; i++ {
+		shV, err := oleutil.GetProperty(shapes, "Item", i)
+		if err != nil {
+			continue
+		}
+		sh := shV.ToIDispatch()
+		if sh != nil {
+			hasSub := false
+			if subV, err := oleutil.GetProperty(sh, "Shapes"); err == nil {
+				if sub := subV.ToIDispatch(); sub != nil && mustIntProp(sub, "Count") > 0 {
+					hasSub = true
+					collectLeafTextShapes(sub, outShapes, outTexts)
+				}
+				subV.Clear()
+			}
+			if !hasSub {
+				txt := strings.TrimSpace(mustStringProp(sh, "Text"))
+				if txt != "" {
+					sh.AddRef()
+					*outShapes = append(*outShapes, sh)
+					*outTexts = append(*outTexts, txt)
+				}
+			}
+		}
+		shV.Clear()
+	}
+}
+
+func ancestorGroupLeft(sh *ole.IDispatch) (float64, bool) {
+	var offsetX float64
+	cur := sh
+	cur.AddRef()
+	for depth := 0; depth < 32; depth++ {
+		parentV, err := oleutil.GetProperty(cur, "Parent")
+		cur.Release()
+		if err != nil {
+			return 0, false
+		}
+		parent := parentV.ToIDispatch()
+		if parent == nil {
+			parentV.Clear()
+			return 0, false
+		}
+		objType := mustIntProp(parent, "ObjectType")
+		if objType == visObjTypePage {
+			parentV.Clear()
+			return offsetX, true
+		}
+		if objType != visObjTypeShape {
+			parentV.Clear()
+			return 0, false
+		}
+		if math.Abs(getCellResultIU(parent, "Angle")) > 1e-6 {
+			parentV.Clear()
+			return 0, false
+		}
+		offsetX += getCellResultIU(parent, "PinX") - getCellResultIU(parent, "LocPinX")
+		parent.AddRef()
+		cur = parent
+		parentV.Clear()
+	}
+	cur.Release()
+	return 0, false
 }
 
 func openFromVSD(vis *ole.IDispatch, vsdPath string, targetPage int) (*ole.IDispatch, *ole.IDispatch, error) {
@@ -513,13 +921,17 @@ func fitText(sh *ole.IDispatch, grow bool) {
 	pinX := getCellResultIU(sh, "PinX")
 	locPinX := getCellResultIU(sh, "LocPinX")
 	align := int(math.Round(getCellResultIU(sh, "Para.HorzAlign")))
-	nw, newPinX, changed := FitTextBox(w, tw, pinX, locPinX, align, grow)
+	nw, _, changed := FitTextBox(w, tw, pinX, locPinX, align, grow)
 	if !changed {
 		return
 	}
 	if err := setCellResultIU(sh, "Width", nw); err != nil {
 		return
 	}
+	// Re-read LocPinX after Width changes because formulas like Width*0.5 or Width
+	// update LocPinX automatically when Width is modified.
+	newLocPinX := getCellResultIU(sh, "LocPinX")
+	newPinX := AdjustPinXForWidth(w, nw, pinX, locPinX, newLocPinX, align)
 	_ = setCellResultIU(sh, "PinX", newPinX)
 }
 
@@ -635,6 +1047,60 @@ func setCellFormula(obj *ole.IDispatch, cellName, formula string) error {
 	}
 	_, err = oleutil.PutProperty(c, "FormulaU", formula)
 	return err
+}
+
+func setCellFormulaForce(obj *ole.IDispatch, cellName, formula string) error {
+	cV, err := oleutil.GetProperty(obj, "CellsU", cellName)
+	if err != nil {
+		return err
+	}
+	defer cV.Clear()
+	c := cV.ToIDispatch()
+	if c == nil {
+		return fmt.Errorf("cell %s is nil", cellName)
+	}
+	_, err = oleutil.PutProperty(c, "FormulaForceU", formula)
+	return err
+}
+
+func setCellSRCFormulaForce(obj *ole.IDispatch, section, row, col int, formula string) error {
+	cV, err := oleutil.GetProperty(obj, "CellsSRC", section, row, col)
+	if err != nil {
+		return err
+	}
+	defer cV.Clear()
+	c := cV.ToIDispatch()
+	if c == nil {
+		return fmt.Errorf("CellsSRC(%d,%d,%d) is nil", section, row, col)
+	}
+	_, err = oleutil.PutProperty(c, "FormulaForceU", formula)
+	return err
+}
+
+func cellColumnOrDefault(sh *ole.IDispatch, cellName string, fallback int) int {
+	cV, err := oleutil.GetProperty(sh, "CellsU", cellName)
+	if err != nil {
+		return fallback
+	}
+	defer cV.Clear()
+	c := cV.ToIDispatch()
+	if c == nil {
+		return fallback
+	}
+	col := int(mustIntProp(c, "Column"))
+	if col < 0 {
+		return fallback
+	}
+	return col
+}
+
+func mustSectionRowCount(sh *ole.IDispatch, section int) int {
+	v, err := oleutil.GetProperty(sh, "RowCount", section)
+	if err != nil {
+		return 0
+	}
+	defer v.Clear()
+	return int(variantInt(v))
 }
 
 func readBackPageName(pg *ole.IDispatch) string {
