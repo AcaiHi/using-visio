@@ -177,6 +177,36 @@ func TestFitTextBox(t *testing.T) {
 	}
 }
 
+func TestReanchorPinXWithProportionalLocPinX(t *testing.T) {
+	// Visio SVG import sets LocPinX formula = Width*0.5.
+	// Suppose oldWidth=4.0, oldPinX=5.0, oldLocPinX=2.0 (box spans [3.0, 7.0], center=5.0).
+	// After shrinking Width to nw=2.0, Visio updates LocPinX to newLocPinX=1.0.
+	oldW, oldPinX, oldLoc := 4.0, 5.0, 2.0
+	nw, changed := FitTextBoxWidth(oldW, 2.0/TextSlack, true)
+	if !changed || !almostEqual(nw, 2.0) {
+		t.Fatalf("FitTextBoxWidth: nw=%v changed=%v", nw, changed)
+	}
+	newLoc := nw * 0.5 // 1.0
+
+	// Center-aligned (1): box must span [4.0, 6.0], so PinX stays 5.0!
+	gotCenter := ReanchorPinX(oldW, nw, oldPinX, oldLoc, newLoc, 1)
+	if !almostEqual(gotCenter, 5.0) {
+		t.Fatalf("center-aligned proportional LocPinX: got PinX=%v, want 5.0", gotCenter)
+	}
+
+	// Left-aligned (0): left edge stays at 3.0 -> box [3.0, 5.0], so PinX = 3.0 + 1.0 = 4.0.
+	gotLeft := ReanchorPinX(oldW, nw, oldPinX, oldLoc, newLoc, 0)
+	if !almostEqual(gotLeft, 4.0) {
+		t.Fatalf("left-aligned proportional LocPinX: got PinX=%v, want 4.0", gotLeft)
+	}
+
+	// Right-aligned (2): right edge stays at 7.0 -> box [5.0, 7.0], so PinX = 5.0 + 1.0 = 6.0.
+	gotRight := ReanchorPinX(oldW, nw, oldPinX, oldLoc, newLoc, 2)
+	if !almostEqual(gotRight, 6.0) {
+		t.Fatalf("right-aligned proportional LocPinX: got PinX=%v, want 6.0", gotRight)
+	}
+}
+
 func TestNonWindowsStubs(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("non-Windows stub test")

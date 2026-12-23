@@ -106,26 +106,43 @@ func PlanPageDeletions(pages []PageSummary, keepName string) []string {
 	return append(fgDel, bgDel...)
 }
 
-// FitTextBox computes the tightened width and adjusted PinX for a pure-text shape
-// while preserving left (0), center (1), or right (2) horizontal alignment.
+// FitTextBoxWidth computes the tightened width for a pure-text shape.
 // When grow is false (existing VSD input), text wider than its box is assumed to be
 // intentionally wrapped and left untouched.
-func FitTextBox(width, textWidth, pinX, locPinX float64, horzAlign int, grow bool) (newWidth, newPinX float64, changed bool) {
+func FitTextBoxWidth(width, textWidth float64, grow bool) (newWidth float64, changed bool) {
 	if textWidth <= 0 || (!grow && textWidth > width*1.001) {
-		return width, pinX, false
+		return width, false
 	}
-	left := pinX - locPinX
-	nw := textWidth * TextSlack
+	return textWidth * TextSlack, true
+}
+
+// ReanchorPinX computes the adjusted PinX after Width has been updated from oldWidth to newWidth,
+// taking into account both oldLocPinX (before Width update) and newLocPinX (re-read after Width update,
+// since LocPinX is typically governed by a formula like Width*0.5) while preserving left (0),
+// center (1), or right (2) horizontal alignment.
+func ReanchorPinX(oldWidth, newWidth, oldPinX, oldLocPinX, newLocPinX float64, horzAlign int) float64 {
+	left := oldPinX - oldLocPinX
 	var shift float64
 	switch horzAlign {
 	case 0:
 		shift = 0
 	case 2:
-		shift = width - nw
+		shift = oldWidth - newWidth
 	default:
-		shift = (width - nw) / 2
+		shift = (oldWidth - newWidth) / 2
 	}
-	return nw, left + shift + locPinX, true
+	return left + shift + newLocPinX
+}
+
+// FitTextBox computes the tightened width and adjusted PinX assuming a fixed locPinX.
+// Callers mutating live Visio shapes whose LocPinX uses a Width-dependent formula (such as Width*0.5)
+// should use FitTextBoxWidth, set Width first, re-read LocPinX, and then call ReanchorPinX.
+func FitTextBox(width, textWidth, pinX, locPinX float64, horzAlign int, grow bool) (newWidth, newPinX float64, changed bool) {
+	nw, ok := FitTextBoxWidth(width, textWidth, grow)
+	if !ok {
+		return width, pinX, false
+	}
+	return nw, ReanchorPinX(width, nw, pinX, locPinX, locPinX, horzAlign), true
 }
 
 // FlattenText replaces line feeds, carriage returns, and Visio soft line breaks

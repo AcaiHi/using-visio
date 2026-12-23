@@ -511,15 +511,17 @@ func fitText(sh *ole.IDispatch, grow bool) {
 		return
 	}
 	pinX := getCellResultIU(sh, "PinX")
-	locPinX := getCellResultIU(sh, "LocPinX")
+	oldLocPinX := getCellResultIU(sh, "LocPinX")
 	align := int(math.Round(getCellResultIU(sh, "Para.HorzAlign")))
-	nw, newPinX, changed := FitTextBox(w, tw, pinX, locPinX, align, grow)
+	nw, changed := FitTextBoxWidth(w, tw, grow)
 	if !changed {
 		return
 	}
 	if err := setCellResultIU(sh, "Width", nw); err != nil {
 		return
 	}
+	newLocPinX := getCellResultIU(sh, "LocPinX")
+	newPinX := ReanchorPinX(w, nw, pinX, oldLocPinX, newLocPinX, align)
 	_ = setCellResultIU(sh, "PinX", newPinX)
 }
 
