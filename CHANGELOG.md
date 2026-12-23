@@ -4,6 +4,13 @@
 
 ---
 
+## [Unreleased]
+
+### Fixed
+- **修正 `fitText` 在公式化 `LocPinX`（`Width*0.5`／`Width`）下的文字水平偏移（#15）**：於 `src/internal/visio/types.go` 與 `com_windows.go` 拆出 `FitTextBoxWidth` 與 `ReanchorPinX`，寫入新 `Width` 後重新讀取 `LocPinX` 再重算 `PinX`（與 `scripts/svg_to_vsd.py` 順序一致），並於 `reference/com-notes.md` 第 5 節補充維護說明及擴充邊界單元測試（待 Windows Visio 實機 E2E 驗收；與開放中 PR #14 的 `AdjustPinXForWidth` 同解，合併時擇一收斂）。
+
+---
+
 ## [1.0.1] - 2026-12-14
 
 ### Changed

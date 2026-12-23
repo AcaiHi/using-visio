@@ -128,5 +128,32 @@
     },
     "verdict": "ship",
     "rationale": "Completes open-source presentation, bilingual accessibility, and reproducible evaluation suite."
+  },
+  {
+    "id": "EV-06",
+    "hypothesis_id": "H6",
+    "change_type": "fix",
+    "eval_method": "regression_and_fresh_eval",
+    "target": "src/internal/visio/com_windows.go, src/internal/visio/types.go, src/internal/visio/types_test.go, reference/com-notes.md",
+    "scenario": "Tighten an imported SVG <text> shape whose LocPinX cell uses a Width-dependent formula (Width*0.5 or Width) across left, center, and right alignments, plus width growth and static constant parity.",
+    "edge_case": true,
+    "assertions": [
+      "Re-reading LocPinX after updating Width preserves left (0), center (1), and right (2) anchors for proportional (Width*0.5), right-edge (Width), and constant LocPinX formulas",
+      "Both shrinking and growing Width keep anchor coordinates exact (matching scripts/svg_to_vsd.py order)",
+      "Fresh-context maintainer agent reading only SKILL.md and reference/com-notes.md reproduces the exact root cause, read/write sequence, and visio-cli info visual-verification limitation",
+      "Real Windows Visio 16.0 COM E2E verification remains pending before merge"
+    ],
+    "baseline_result": {
+      "status": "fail",
+      "steps": 1,
+      "notes": "On origin/main (ee398de), FitTextBox reused stale oldLocPinX=2.0 after Width shrank from 4.0 to 2.0 (where Visio updates LocPinX=Width*0.5 to 1.0), shifting center-aligned PinX to 6.00 (+1.00 in rightward shift)."
+    },
+    "candidate_result": {
+      "status": "pass",
+      "steps": 1,
+      "notes": "TestReanchorPinXWithProportionalLocPinX and TestReanchorPinXEdgeCases pass with -race; fresh-context subagent accurately identified ShapeSheet LocPinX formula quirk, FitTextBoxWidth -> Width -> re-read LocPinX -> ReanchorPinX order, and info visual caveat. Linux environment cannot execute real Windows Visio COM."
+    },
+    "verdict": "iterate",
+    "rationale": "Unit tests, -race, and fresh-context doc eval pass, and the math matches legacy scripts/svg_to_vsd.py. Held from auto-merge pending real Windows Visio E2E verification and reconciliation with overlapping open PR #14 (AdjustPinXForWidth)."
   }
 ]
