@@ -32,7 +32,7 @@
 ## 5. 頁面邊界、文字框與 OLE 格式
 
 - 頁邊歸零：將 `PageLeftMargin`、`PageRightMargin`、`PageTopMargin`、`PageBottomMargin` 設為 `"0 in"` 後呼叫 `page.ResizeToFitContents()`。
-- 字寬重算：透過唯一名稱暫時 User 列（`tw_tmp_<8hex>`，避免與來源圖形既有 User 列撞名）於 `visSectionUser`（242）寫入公式 `TEXTWIDTH(TheText)`，讀回 `ResultIU` 後於 `defer`/`finally` 刪除該列；純文字圖形寬度設為 `tw * 1.03` 並依 `Para.HorzAlign`（0 左 / 1 中 / 2 右）平移 `PinX` 維持原本對齊錨點。
+- 字寬重算與 `LocPinX` 公式連動：透過唯一名稱暫時 User 列（`tw_tmp_<8hex>`，避免與來源圖形既有 User 列撞名）於 `visSectionUser`（242）寫入公式 `TEXTWIDTH(TheText)`，讀回 `ResultIU` 後於 `defer`/`finally` 刪除該列；純文字圖形寬度設為 `tw * 1.03` 並依 `Para.HorzAlign`（0 左 / 1 中 / 2 右）平移 `PinX` 維持原本對齊錨點。**關鍵坑點**：Visio 匯入 SVG `<text>` 時常將 `LocPinX` 設為公式（如 `Width*0.5` 或 `Width`）而非固定常數；因此 Go 實作必須先讀 `oldPinX` 與 `oldLocPinX` 算出左邊界，經 `FitTextBoxWidth` 寫入新 `Width` 後**重新讀取**實際生效的 `newLocPinX`，再呼叫 `ReanchorPinX` 重算 `PinX`（與 `scripts/svg_to_vsd.py` 順序一致），否則置中／靠右文字會水平偏移 `oldLocPinX - newLocPinX`。
 - 唯讀開啟：`Documents.OpenEx(path, 1 + 2)`（`visOpenCopy` + `visOpenRO`）；轉換開啟：`Documents.OpenEx(path, 1)`（`visOpenCopy`）；另存：`doc.SaveAsEx(outAbs, 0)`。
 - 輸出格式：`.vsd` 為 OLE 複合檔（檔頭魔數 `D0 CF 11 E0`，對應 Office `Visio.Drawing.11`）；`.vsdx` 對應 `Visio.Drawing.15`。
 - 帶 out 參數的 COM 方法（如 `page.BoundingBox(flags)`）：在 Python `comtypes` 需關閉 `dynamic=True`，在 Go `go-ole` 則需以 `VT_BYREF` variant 傳入指標；目前 `visio-cli` 全流程皆無需呼叫此類方法。

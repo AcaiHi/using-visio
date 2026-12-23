@@ -177,6 +177,81 @@ func TestFitTextBox(t *testing.T) {
 	}
 }
 
+func TestReanchorPinXWithProportionalLocPinX(t *testing.T) {
+	// Visio SVG import sets LocPinX formula = Width*0.5.
+	// Suppose oldWidth=4.0, oldPinX=5.0, oldLocPinX=2.0 (box spans [3.0, 7.0], center=5.0).
+	// After shrinking Width to nw=2.0, Visio updates LocPinX to newLocPinX=1.0.
+	oldW, oldPinX, oldLoc := 4.0, 5.0, 2.0
+	nw, changed := FitTextBoxWidth(oldW, 2.0/TextSlack, true)
+	if !changed || !almostEqual(nw, 2.0) {
+		t.Fatalf("FitTextBoxWidth: nw=%v changed=%v", nw, changed)
+	}
+	newLoc := nw * 0.5 // 1.0
+
+	// Center-aligned (1): box must span [4.0, 6.0], so PinX stays 5.0!
+	gotCenter := ReanchorPinX(oldW, nw, oldPinX, oldLoc, newLoc, 1)
+	if !almostEqual(gotCenter, 5.0) {
+		t.Fatalf("center-aligned proportional LocPinX: got PinX=%v, want 5.0", gotCenter)
+	}
+
+	// Left-aligned (0): left edge stays at 3.0 -> box [3.0, 5.0], so PinX = 3.0 + 1.0 = 4.0.
+	gotLeft := ReanchorPinX(oldW, nw, oldPinX, oldLoc, newLoc, 0)
+	if !almostEqual(gotLeft, 4.0) {
+		t.Fatalf("left-aligned proportional LocPinX: got PinX=%v, want 4.0", gotLeft)
+	}
+
+	// Right-aligned (2): right edge stays at 7.0 -> box [5.0, 7.0], so PinX = 5.0 + 1.0 = 6.0.
+	gotRight := ReanchorPinX(oldW, nw, oldPinX, oldLoc, newLoc, 2)
+	if !almostEqual(gotRight, 6.0) {
+		t.Fatalf("right-aligned proportional LocPinX: got PinX=%v, want 6.0", gotRight)
+	}
+}
+
+func TestReanchorPinXEdgeCases(t *testing.T) {
+	// 1. Expanding width (grow=true) with LocPinX = Width*0.5: old [4.0, 6.0] -> newW=4.0.
+	oldW, oldPinX, oldLoc := 2.0, 5.0, 1.0
+	nw, changed := FitTextBoxWidth(oldW, 4.0/TextSlack, true)
+	if !changed || !almostEqual(nw, 4.0) {
+		t.Fatalf("grow FitTextBoxWidth: nw=%v changed=%v", nw, changed)
+	}
+	newLoc := nw * 0.5 // 2.0
+	if got := ReanchorPinX(oldW, nw, oldPinX, oldLoc, newLoc, 1); !almostEqual(got, 5.0) {
+		t.Fatalf("grow center: got %v, want 5.0", got)
+	}
+	if got := ReanchorPinX(oldW, nw, oldPinX, oldLoc, newLoc, 0); !almostEqual(got, 6.0) {
+		t.Fatalf("grow left: got %v, want 6.0", got)
+	}
+	if got := ReanchorPinX(oldW, nw, oldPinX, oldLoc, newLoc, 2); !almostEqual(got, 4.0) {
+		t.Fatalf("grow right: got %v, want 4.0", got)
+	}
+
+	// 2. Right-edge formula LocPinX = Width: box [3.0, 7.0] -> shrink to 2.0.
+	// Right-aligned keeps right edge at 7.0 so PinX stays 7.0.
+	if got := ReanchorPinX(4.0, 2.0, 7.0, 4.0, 2.0, 2); !almostEqual(got, 7.0) {
+		t.Fatalf("LocPinX=Width right-aligned: got %v, want 7.0", got)
+	}
+	// Center-aligned keeps center at 5.0 so right edge (PinX) becomes 6.0.
+	if got := ReanchorPinX(4.0, 2.0, 7.0, 4.0, 2.0, 1); !almostEqual(got, 6.0) {
+		t.Fatalf("LocPinX=Width center-aligned: got %v, want 6.0", got)
+	}
+	// Left-aligned keeps left edge at 3.0 so right edge (PinX) becomes 5.0.
+	if got := ReanchorPinX(4.0, 2.0, 7.0, 4.0, 2.0, 0); !almostEqual(got, 5.0) {
+		t.Fatalf("LocPinX=Width left-aligned: got %v, want 5.0", got)
+	}
+
+	// 3. Static constant LocPinX must match legacy FitTextBox across all alignments.
+	for _, align := range []int{0, 1, 2} {
+		wFit, pFit, ok := FitTextBox(4.0, 2.0/TextSlack, 5.0, 1.5, align, true)
+		if !ok {
+			t.Fatalf("FitTextBox unexpectedly unchanged for align=%d", align)
+		}
+		pRe := ReanchorPinX(4.0, wFit, 5.0, 1.5, 1.5, align)
+		if !almostEqual(pFit, pRe) {
+			t.Fatalf("static LocPinX mismatch align=%d: FitTextBox=%v ReanchorPinX=%v", align, pFit, pRe)
+		}
+	}
+}
+
 func TestNonWindowsStubs(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("non-Windows stub test")
